@@ -382,17 +382,16 @@ function renderKPIs() {
     const owned = visible.filter(k => k.status !== 'Wishlist');
     const wishlist = visible.filter(k => k.status === 'Wishlist');
 
-    const completed = owned.filter(k => k.status === 'Completed');
-    const wip = owned.filter(k => ['In Progress', 'Snap-Built', 'Detailed'].includes(k.status));
+    const built = owned.filter(k => ['Completed', 'Detailed', 'Snap-Built', 'In Progress'].includes(k.status));
     const backlog = owned.filter(k => k.status === 'Backlog');
 
     const totalSpent = owned.reduce((sum, k) => sum + (Number(k.price_idr) || 0), 0);
     const avgSpent = owned.length ? Math.round(totalSpent / owned.length) : 0;
-    const completionRate = owned.length ? Math.round((completed.length / owned.length) * 100) : 0;
+    const completionRate = visible.length ? Math.round((owned.length / visible.length) * 100) : 0;
 
-    document.getElementById('kpi-completed-count').textContent = completed.length;
-    document.getElementById('kpi-wip-count').textContent = wip.length;
+    document.getElementById('kpi-built-count').textContent = built.length;
     document.getElementById('kpi-backlog-count').textContent = backlog.length;
+    document.getElementById('kpi-wishlist-mini-count').textContent = wishlist.length;
 
     document.getElementById('kpi-owned-total').textContent = owned.length;
     document.getElementById('kpi-owned-sub').textContent = `${wishlist.length} in Wishlist`;
@@ -403,8 +402,33 @@ function renderKPIs() {
     document.getElementById('kpi-completion-rate').textContent = `${completionRate}%`;
     document.getElementById('kpi-completion-bar').style.width = `${completionRate}%`;
 
-    document.getElementById('kpi-backlog-kpi').textContent = backlog.length;
-    document.getElementById('kpi-wishlist-count').textContent = `${wishlist.length} in Wishlist`;
+    const sortedOwned = [...owned].sort((a, b) =>
+        String(b.purchase_date || '').localeCompare(String(a.purchase_date || ''))
+    );
+    const latest = sortedOwned[0] || null;
+    const pickupCard = document.getElementById('kpi-pickup-card');
+    const pickupThumb = document.getElementById('kpi-pickup-thumb');
+    const pickupImg = document.getElementById('kpi-pickup-img');
+
+    if (latest) {
+        pickupCard.dataset.kitId = latest.id;
+        document.getElementById('kpi-pickup-name').textContent = latest.name;
+        document.getElementById('kpi-pickup-meta').textContent = [latest.purchase_date, latest.store_name].filter(Boolean).join(' • ') || latest.grade;
+        if (latest.image_url) {
+            pickupImg.src = latest.image_url;
+            pickupImg.alt = latest.name;
+            pickupThumb.classList.remove('hidden');
+        } else {
+            pickupImg.removeAttribute('src');
+            pickupThumb.classList.add('hidden');
+        }
+    } else {
+        delete pickupCard.dataset.kitId;
+        document.getElementById('kpi-pickup-name').textContent = '—';
+        document.getElementById('kpi-pickup-meta').textContent = 'No purchases yet';
+        pickupImg.removeAttribute('src');
+        pickupThumb.classList.add('hidden');
+    }
 }
 
 function renderTabBadges() {
@@ -1038,6 +1062,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('kit-image-clear').addEventListener('click', () => {
         setModalImagePreview('');
+    });
+
+    // Latest Pickup KPI click -> Inspect
+    document.getElementById('kpi-pickup-card').addEventListener('click', e => {
+        const kitId = e.currentTarget.dataset.kitId;
+        if (kitId) openInspectView(kitId);
     });
 
     // View tabs

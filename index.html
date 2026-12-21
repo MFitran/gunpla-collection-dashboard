@@ -66,16 +66,16 @@
             <div class="kpi-card kpi-card-pipeline">
                 <div class="kpi-mini-grid">
                     <div class="kpi-mini-item">
-                        <span class="kpi-mini-val status-completed" id="kpi-completed-count">0</span>
-                        <span class="kpi-mini-label">Done</span>
-                    </div>
-                    <div class="kpi-mini-item">
-                        <span class="kpi-mini-val status-wip" id="kpi-wip-count">0</span>
-                        <span class="kpi-mini-label">Active</span>
+                        <span class="kpi-mini-val status-completed" id="kpi-built-count">0</span>
+                        <span class="kpi-mini-label">Built</span>
                     </div>
                     <div class="kpi-mini-item">
                         <span class="kpi-mini-val status-backlog" id="kpi-backlog-count">0</span>
                         <span class="kpi-mini-label">Backlog</span>
+                    </div>
+                    <div class="kpi-mini-item">
+                        <span class="kpi-mini-val status-wishlist" id="kpi-wishlist-mini-count">0</span>
+                        <span class="kpi-mini-label">Wishlist</span>
                     </div>
                 </div>
             </div>
@@ -100,10 +100,15 @@
                 </div>
             </div>
 
-            <div class="kpi-card">
-                <span class="kpi-label">Total Backlog</span>
-                <span class="kpi-val" id="kpi-backlog-kpi">0</span>
-                <span class="kpi-sub" id="kpi-wishlist-count">0 in Wishlist</span>
+            <div class="kpi-card kpi-card-pickup" id="kpi-pickup-card" title="Click to inspect latest pickup">
+                <div class="kpi-pickup-info">
+                    <span class="kpi-label">Latest Pickup</span>
+                    <span class="kpi-val" id="kpi-pickup-name">—</span>
+                    <span class="kpi-sub" id="kpi-pickup-meta">No purchases yet</span>
+                </div>
+                <div class="kpi-pickup-thumb hidden" id="kpi-pickup-thumb">
+                    <img id="kpi-pickup-img" src="" alt="Latest pickup cover">
+                </div>
             </div>
         </section>
 
