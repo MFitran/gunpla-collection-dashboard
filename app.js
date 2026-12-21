@@ -377,6 +377,11 @@ function populateSeriesDropdown() {
     state.seriesFilter = select.value;
 }
 
+function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+}
+
 function renderKPIs() {
     const visible = getVisibleKits();
     const owned = visible.filter(k => k.status !== 'Wishlist');
@@ -389,18 +394,19 @@ function renderKPIs() {
     const avgSpent = owned.length ? Math.round(totalSpent / owned.length) : 0;
     const completionRate = visible.length ? Math.round((owned.length / visible.length) * 100) : 0;
 
-    document.getElementById('kpi-built-count').textContent = built.length;
-    document.getElementById('kpi-backlog-count').textContent = backlog.length;
-    document.getElementById('kpi-wishlist-mini-count').textContent = wishlist.length;
+    setText('kpi-built-count', built.length);
+    setText('kpi-backlog-count', backlog.length);
+    setText('kpi-wishlist-mini-count', wishlist.length);
 
-    document.getElementById('kpi-owned-total').textContent = owned.length;
-    document.getElementById('kpi-owned-sub').textContent = `${wishlist.length} in Wishlist`;
+    setText('kpi-owned-total', owned.length);
+    setText('kpi-owned-sub', `${wishlist.length} in Wishlist`);
 
-    document.getElementById('kpi-total-spent').textContent = formatIDR(totalSpent);
-    document.getElementById('kpi-avg-spent').textContent = `Avg ${formatIDR(avgSpent)} / kit`;
+    setText('kpi-total-spent', formatIDR(totalSpent));
+    setText('kpi-avg-spent', `Avg ${formatIDR(avgSpent)} / kit`);
 
-    document.getElementById('kpi-completion-rate').textContent = `${completionRate}%`;
-    document.getElementById('kpi-completion-bar').style.width = `${completionRate}%`;
+    setText('kpi-completion-rate', `${completionRate}%`);
+    const completionBar = document.getElementById('kpi-completion-bar');
+    if (completionBar) completionBar.style.width = `${completionRate}%`;
 
     const sortedOwned = [...owned].sort((a, b) =>
         String(b.purchase_date || '').localeCompare(String(a.purchase_date || ''))
@@ -410,24 +416,26 @@ function renderKPIs() {
     const pickupThumb = document.getElementById('kpi-pickup-thumb');
     const pickupImg = document.getElementById('kpi-pickup-img');
 
-    if (latest) {
-        pickupCard.dataset.kitId = latest.id;
-        document.getElementById('kpi-pickup-name').textContent = latest.name;
-        document.getElementById('kpi-pickup-meta').textContent = [latest.purchase_date, latest.store_name].filter(Boolean).join(' • ') || latest.grade;
-        if (latest.image_url) {
-            pickupImg.src = latest.image_url;
-            pickupImg.alt = latest.name;
-            pickupThumb.classList.remove('hidden');
+    if (pickupCard && pickupThumb && pickupImg) {
+        if (latest) {
+            pickupCard.dataset.kitId = latest.id;
+            setText('kpi-pickup-name', latest.name);
+            setText('kpi-pickup-meta', [latest.purchase_date, latest.store_name].filter(Boolean).join(' • ') || latest.grade);
+            if (latest.image_url) {
+                pickupImg.src = latest.image_url;
+                pickupImg.alt = latest.name;
+                pickupThumb.classList.remove('hidden');
+            } else {
+                pickupImg.removeAttribute('src');
+                pickupThumb.classList.add('hidden');
+            }
         } else {
+            delete pickupCard.dataset.kitId;
+            setText('kpi-pickup-name', '—');
+            setText('kpi-pickup-meta', 'No purchases yet');
             pickupImg.removeAttribute('src');
             pickupThumb.classList.add('hidden');
         }
-    } else {
-        delete pickupCard.dataset.kitId;
-        document.getElementById('kpi-pickup-name').textContent = '—';
-        document.getElementById('kpi-pickup-meta').textContent = 'No purchases yet';
-        pickupImg.removeAttribute('src');
-        pickupThumb.classList.add('hidden');
     }
 }
 
@@ -1065,10 +1073,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Latest Pickup KPI click -> Inspect
-    document.getElementById('kpi-pickup-card').addEventListener('click', e => {
-        const kitId = e.currentTarget.dataset.kitId;
-        if (kitId) openInspectView(kitId);
-    });
+    const pickupCardEl = document.getElementById('kpi-pickup-card');
+    if (pickupCardEl) {
+        pickupCardEl.addEventListener('click', e => {
+            const kitId = e.currentTarget.dataset.kitId;
+            if (kitId) openInspectView(kitId);
+        });
+    }
 
     // View tabs
     document.querySelectorAll('.view-tab').forEach(tab => {
