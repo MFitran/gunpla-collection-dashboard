@@ -1442,7 +1442,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             return;
         }
 
-        const pw = document.getElementById('auth-password-input').value;
+        const pw = document.getElementById('auth-password-input').value.trim();
         const hash = await sha256Hex(pw);
         if (hash === expected) {
             localStorage.setItem(STORAGE_KEYS.OWNER_AUTH, hash);

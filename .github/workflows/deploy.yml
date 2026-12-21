@@ -28,8 +28,9 @@ jobs:
         env:
           OWNER_PASSWORD: ${{ secrets.password }}
         run: |
-          if [ -n "$OWNER_PASSWORD" ]; then
-            HASH=$(printf '%s' "$OWNER_PASSWORD" | sha256sum | awk '{print $1}')
+          CLEAN_PW=$(printf '%s' "$OWNER_PASSWORD" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+          if [ -n "$CLEAN_PW" ]; then
+            HASH=$(printf '%s' "$CLEAN_PW" | sha256sum | awk '{print $1}')
             echo "window.OWNER_AUTH_HASH = '$HASH';" > auth-config.js
           else
             echo "window.OWNER_AUTH_HASH = '';" > auth-config.js
