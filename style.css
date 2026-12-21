@@ -146,6 +146,12 @@ body.read-only #inspect-notes-input {
     color: var(--status-completed);
 }
 
+.hotkey-btn.has-unsaved {
+    background: var(--accent-amber);
+    border-color: var(--accent-amber);
+    color: #FFFFFF;
+}
+
 /* --- HEADER / NAVBAR --- */
 header {
     width: 100%;

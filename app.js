@@ -4,7 +4,15 @@ const STORAGE_KEYS = {
     KITS: 'gunpla-hangar-kits-v3',
     CSV_SOURCE: 'gunpla-hangar-csv-source-v3',
     THEME: 'gunpla-theme',
-    OWNER_AUTH: 'gunpla-owner-auth-hash'
+    OWNER_AUTH: 'gunpla-owner-auth-hash',
+    GITHUB_PAT: 'gunpla-github-pat'
+};
+
+const GITHUB_CONFIG = {
+    owner: 'MFitran',
+    repo: 'gunpla-collection-dashboard',
+    path: 'kits.csv',
+    branch: 'main'
 };
 
 const CSV_HEADERS = [
@@ -57,6 +65,7 @@ const state = {
     view: 'all', // 'all' | 'owned' | 'wishlist' | 'analytics'
     inspectedKitId: null,
     isOwner: false,
+    hasUnsavedChanges: false,
     gradeFilter: 'ALL',
     seriesFilter: 'ALL',
     statusFilter: 'ALL',
@@ -195,9 +204,13 @@ function generateId() {
 }
 
 // --- STORAGE (INTERNAL CSV + LOCALSTORAGE) ---
-function saveLocalKits() {
+function saveLocalKits(markDirty = false) {
     try {
         localStorage.setItem(STORAGE_KEYS.KITS, JSON.stringify(state.kits));
+        if (markDirty) {
+            state.hasUnsavedChanges = true;
+            updateGithubSaveButton();
+        }
     } catch (e) {
         console.warn('Unable to save kits to localStorage', e);
     }
@@ -256,14 +269,14 @@ function upsertKit(kit, isNew) {
         const idx = state.kits.findIndex(k => k.id === kit.id);
         if (idx >= 0) state.kits[idx] = kit;
     }
-    saveLocalKits();
+    saveLocalKits(true);
 }
 
 function deleteKit(kitId) {
     const kit = state.kits.find(k => k.id === kitId);
     if (!kit) return;
     kit.status = 'Deleted';
-    saveLocalKits();
+    saveLocalKits(true);
 }
 
 function getVisibleKits() {
@@ -801,27 +814,111 @@ function initOwnerAuth() {
     applyOwnerMode();
 }
 
-function openAuthModal() {
+function updateGithubSaveButton() {
+    const btn = document.getElementById('save-github-btn');
+    const label = document.getElementById('save-github-label');
+    if (!btn || !label) return;
+    btn.classList.toggle('has-unsaved', state.hasUnsavedChanges);
+    label.textContent = state.hasUnsavedChanges ? 'Save to GitHub *' : 'Save to GitHub';
+}
+
+function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+    }
+    return btoa(binary);
+}
+
+async function saveToGitHub() {
+    if (!state.isOwner) return;
+    const pat = (localStorage.getItem(STORAGE_KEYS.GITHUB_PAT) || '').trim();
+    if (!pat) {
+        openAuthModal('Add your GitHub Fine-Grained PAT below to enable live saving to GitHub.');
+        return;
+    }
+
+    const btn = document.getElementById('save-github-btn');
+    const label = document.getElementById('save-github-label');
+    btn.disabled = true;
+    label.textContent = 'Saving...';
+
+    const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.path}`;
+    const headers = {
+        'Authorization': `Bearer ${pat}`,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+    };
+
+    try {
+        const getRes = await fetch(`${apiUrl}?ref=${GITHUB_CONFIG.branch}`, { headers });
+        if (!getRes.ok) {
+            const errBody = await getRes.json().catch(() => ({}));
+            throw new Error(errBody.message || `GitHub GET failed (${getRes.status})`);
+        }
+        const fileMeta = await getRes.json();
+        const csvText = toCSV(state.kits);
+
+        const putRes = await fetch(apiUrl, {
+            method: 'PUT',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                message: `Update kits.csv from Gunpla Hangar (${new Date().toISOString().slice(0, 10)})`,
+                content: utf8ToBase64(csvText),
+                sha: fileMeta.sha,
+                branch: GITHUB_CONFIG.branch
+            })
+        });
+
+        if (!putRes.ok) {
+            const errBody = await putRes.json().catch(() => ({}));
+            throw new Error(errBody.message || `GitHub PUT failed (${putRes.status})`);
+        }
+
+        localStorage.setItem(STORAGE_KEYS.CSV_SOURCE, csvText);
+        state.hasUnsavedChanges = false;
+        btn.classList.remove('has-unsaved');
+        label.textContent = 'Saved ✓';
+        setTimeout(() => updateGithubSaveButton(), 2500);
+    } catch (err) {
+        alert(`GitHub save failed: ${err.message}`);
+        updateGithubSaveButton();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+function openAuthModal(customHint = '') {
     const backdrop = document.getElementById('auth-modal-backdrop');
     const input = document.getElementById('auth-password-input');
+    const patInput = document.getElementById('auth-pat-input');
     const fb = document.getElementById('auth-feedback');
     const lockBtn = document.getElementById('auth-lock-btn');
     const unlockBtn = document.getElementById('auth-unlock-btn');
+    const savePatBtn = document.getElementById('auth-save-pat-btn');
     const pwGroup = document.getElementById('auth-password-group');
+    const patGroup = document.getElementById('auth-pat-group');
     const hint = document.getElementById('auth-modal-hint');
 
     fb.classList.add('hidden');
     input.value = '';
+    patInput.value = localStorage.getItem(STORAGE_KEYS.GITHUB_PAT) || '';
     lockBtn.classList.toggle('hidden', !state.isOwner);
     unlockBtn.classList.toggle('hidden', state.isOwner);
+    savePatBtn.classList.toggle('hidden', !state.isOwner);
     pwGroup.classList.toggle('hidden', state.isOwner);
+    patGroup.classList.toggle('hidden', !state.isOwner);
 
-    if (state.isOwner) {
-        hint.textContent = 'Owner edit access is currently unlocked on this browser.';
+    if (customHint) {
+        hint.textContent = customHint;
+    } else if (state.isOwner) {
+        hint.textContent = 'Owner edit access is unlocked. Paste your GitHub Fine-Grained PAT below to enable Save to GitHub.';
     } else if (!getExpectedAuthHash()) {
         hint.textContent = 'Local preview mode (no deployed password hash found). Click Unlock to enable editing locally.';
     } else {
-        hint.textContent = 'Enter your owner password to unlock editing, photo uploads, and CSV management.';
+        hint.textContent = 'Enter your owner password to unlock editing, photo uploads, and GitHub live save.';
     }
 
     backdrop.classList.remove('hidden');
@@ -1302,13 +1399,27 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    // Owner Auth Modal
+    // Owner Auth Modal & GitHub Live Save
     const authBackdrop = document.getElementById('auth-modal-backdrop');
-    document.getElementById('owner-auth-btn').addEventListener('click', openAuthModal);
+    document.getElementById('save-github-btn').addEventListener('click', saveToGitHub);
+    document.getElementById('owner-auth-btn').addEventListener('click', () => openAuthModal());
     document.getElementById('auth-modal-close').addEventListener('click', () => authBackdrop.classList.add('hidden'));
     document.getElementById('auth-cancel-btn').addEventListener('click', () => authBackdrop.classList.add('hidden'));
     authBackdrop.addEventListener('click', e => {
         if (e.target.id === 'auth-modal-backdrop') authBackdrop.classList.add('hidden');
+    });
+
+    document.getElementById('auth-save-pat-btn').addEventListener('click', () => {
+        const pat = document.getElementById('auth-pat-input').value.trim();
+        const fb = document.getElementById('auth-feedback');
+        if (pat) {
+            localStorage.setItem(STORAGE_KEYS.GITHUB_PAT, pat);
+            fb.textContent = 'GitHub PAT saved in this browser. You can now use Save to GitHub.';
+        } else {
+            localStorage.removeItem(STORAGE_KEYS.GITHUB_PAT);
+            fb.textContent = 'GitHub PAT cleared from this browser.';
+        }
+        fb.classList.remove('error', 'hidden');
     });
 
     document.getElementById('auth-lock-btn').addEventListener('click', () => {

@@ -37,6 +37,9 @@
                 <button class="hotkey-btn owner-only" id="open-csv-modal-btn" type="button" title="CSV Import / Export">
                     <span>CSV Data</span>
                 </button>
+                <button class="hotkey-btn hotkey-primary owner-only" id="save-github-btn" type="button" title="Commit kits.csv to GitHub">
+                    <span id="save-github-label">Save to GitHub</span>
+                </button>
                 <button class="hotkey-btn" id="owner-auth-btn" type="button" title="Owner Edit Access">
                     <span id="owner-auth-label">Owner</span>
                 </button>
@@ -539,6 +542,11 @@
                     <label for="auth-password-input">Owner Password</label>
                     <input type="password" id="auth-password-input" placeholder="Enter password..." autocomplete="current-password">
                 </div>
+                <div class="form-group" id="auth-pat-group">
+                    <label for="auth-pat-input">GitHub Fine-Grained PAT (for Live Save)</label>
+                    <input type="password" id="auth-pat-input" placeholder="github_pat_... (stored in this browser only)" autocomplete="off">
+                    <span class="modal-hint">Needs <code>Contents: Read &amp; Write</code> on <code>MFitran/gunpla-collection-dashboard</code>.</span>
+                </div>
                 <div id="auth-feedback" class="sb-feedback hidden"></div>
                 <div class="modal-footer">
                     <div class="modal-footer-left">
@@ -547,6 +555,7 @@
                     <div class="modal-footer-right">
                         <button type="button" class="btn-secondary" id="auth-cancel-btn">Cancel</button>
                         <button type="submit" class="btn-primary" id="auth-unlock-btn">Unlock</button>
+                        <button type="button" class="btn-primary hidden" id="auth-save-pat-btn">Save PAT</button>
                     </div>
                 </div>
             </form>
