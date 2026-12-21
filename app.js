@@ -2,7 +2,8 @@
 
 const STORAGE_KEYS = {
     KITS: 'gunpla-hangar-kits-v3',
-    THEME: 'gunpla-theme'
+    THEME: 'gunpla-theme',
+    OWNER_AUTH: 'gunpla-owner-auth-hash'
 };
 
 const CSV_HEADERS = [
@@ -54,6 +55,7 @@ const state = {
     kits: [],
     view: 'all', // 'all' | 'owned' | 'wishlist' | 'analytics'
     inspectedKitId: null,
+    isOwner: false,
     gradeFilter: 'ALL',
     seriesFilter: 'ALL',
     statusFilter: 'ALL',
@@ -241,15 +243,21 @@ function upsertKit(kit, isNew) {
 }
 
 function deleteKit(kitId) {
-    state.kits = state.kits.filter(k => k.id !== kitId);
+    const kit = state.kits.find(k => k.id === kitId);
+    if (!kit) return;
+    kit.status = 'Deleted';
     saveLocalKits();
+}
+
+function getVisibleKits() {
+    return state.kits.filter(k => k.status !== 'Deleted');
 }
 
 // --- FILTERING & SORTING ---
 function getFilteredKits() {
     const q = state.searchQuery.trim().toLowerCase();
 
-    const filtered = state.kits.filter(kit => {
+    const filtered = getVisibleKits().filter(kit => {
         if (state.view === 'owned' && kit.status === 'Wishlist') return false;
         if (state.view === 'wishlist' && kit.status !== 'Wishlist') return false;
 
@@ -299,7 +307,10 @@ function renderAll() {
 }
 
 function renderActiveView() {
-    const isInspecting = Boolean(state.inspectedKitId && state.kits.some(k => k.id === state.inspectedKitId));
+    const isInspecting = Boolean(
+        state.inspectedKitId &&
+        getVisibleKits().some(k => k.id === state.inspectedKitId)
+    );
     const isAnalytics = !isInspecting && state.view === 'analytics';
 
     document.getElementById('kpi-bar').classList.toggle('hidden', isInspecting);
@@ -321,7 +332,7 @@ function renderActiveView() {
 function populateSeriesDropdown() {
     const select = document.getElementById('filter-series');
     const prev = state.seriesFilter;
-    const seriesSet = new Set(state.kits.map(k => k.series).filter(Boolean));
+    const seriesSet = new Set(getVisibleKits().map(k => k.series).filter(Boolean));
     const sorted = Array.from(seriesSet).sort((a, b) => a.localeCompare(b));
 
     select.innerHTML = '<option value="ALL">All Series</option>';
@@ -337,8 +348,9 @@ function populateSeriesDropdown() {
 }
 
 function renderKPIs() {
-    const owned = state.kits.filter(k => k.status !== 'Wishlist');
-    const wishlist = state.kits.filter(k => k.status === 'Wishlist');
+    const visible = getVisibleKits();
+    const owned = visible.filter(k => k.status !== 'Wishlist');
+    const wishlist = visible.filter(k => k.status === 'Wishlist');
 
     const completed = owned.filter(k => k.status === 'Completed');
     const wip = owned.filter(k => ['In Progress', 'Snap-Built', 'Detailed'].includes(k.status));
@@ -366,11 +378,12 @@ function renderKPIs() {
 }
 
 function renderTabBadges() {
-    const ownedCount = state.kits.filter(k => k.status !== 'Wishlist').length;
-    const wishlistCount = state.kits.filter(k => k.status === 'Wishlist').length;
+    const visible = getVisibleKits();
+    const ownedCount = visible.filter(k => k.status !== 'Wishlist').length;
+    const wishlistCount = visible.filter(k => k.status === 'Wishlist').length;
     document.getElementById('badge-owned').textContent = ownedCount;
     document.getElementById('badge-wishlist').textContent = wishlistCount;
-    document.getElementById('badge-all').textContent = state.kits.length;
+    document.getElementById('badge-all').textContent = visible.length;
 }
 
 function renderHangarGrid() {
@@ -409,7 +422,7 @@ function renderHangarGrid() {
             }).join('')}</div>`;
 
         const acquireBtn = isWishlist
-            ? `<button type="button" class="btn-xs btn-xs-accent" data-action="acquire-kit" data-kit-id="${escapeHtml(kit.id)}" title="Mark as purchased and move to Backlog">Acquire</button>`
+            ? `<button type="button" class="btn-xs btn-xs-accent owner-only" data-action="acquire-kit" data-kit-id="${escapeHtml(kit.id)}" title="Mark as purchased and move to Backlog">Acquire</button>`
             : '';
 
         const footerPriceHtml = isWishlist
@@ -453,7 +466,7 @@ function renderHangarGrid() {
                     <div class="kit-card-actions">
                         ${acquireBtn}
                         ${inspectBtn}
-                        <button type="button" class="btn-xs" data-action="edit-kit" data-kit-id="${escapeHtml(kit.id)}">Edit</button>
+                        <button type="button" class="btn-xs owner-only" data-action="edit-kit" data-kit-id="${escapeHtml(kit.id)}">Edit</button>
                     </div>
                 </div>
             </article>
@@ -478,7 +491,7 @@ function renderAnalyticsCharts() {
     if (state.view !== 'analytics' || typeof Plotly === 'undefined') return;
 
     const colors = getThemePlotColors();
-    const owned = state.kits.filter(k => k.status !== 'Wishlist');
+    const owned = getVisibleKits().filter(k => k.status !== 'Wishlist');
     const plotConfig = { displayModeBar: false, responsive: true };
     const baseFont = { family: 'Inter, sans-serif', size: 11, color: colors.text };
 
@@ -737,6 +750,67 @@ function openLightbox(src, caption = '') {
     document.getElementById('photo-lightbox').classList.remove('hidden');
 }
 
+// --- OWNER AUTH (SHA-256) ---
+async function sha256Hex(text) {
+    const data = new TextEncoder().encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+
+function getExpectedAuthHash() {
+    return String(window.OWNER_AUTH_HASH || '').trim().toLowerCase();
+}
+
+function applyOwnerMode() {
+    document.body.classList.toggle('read-only', !state.isOwner);
+    const btn = document.getElementById('owner-auth-btn');
+    const label = document.getElementById('owner-auth-label');
+    if (btn && label) {
+        btn.classList.toggle('owner-unlocked', state.isOwner);
+        label.textContent = state.isOwner ? 'Owner ✓' : 'Owner';
+    }
+}
+
+function initOwnerAuth() {
+    const expected = getExpectedAuthHash();
+    const saved = (localStorage.getItem(STORAGE_KEYS.OWNER_AUTH) || '').trim().toLowerCase();
+    if (expected) {
+        state.isOwner = saved === expected;
+    } else {
+        state.isOwner = saved === 'local-unlocked';
+    }
+    applyOwnerMode();
+}
+
+function openAuthModal() {
+    const backdrop = document.getElementById('auth-modal-backdrop');
+    const input = document.getElementById('auth-password-input');
+    const fb = document.getElementById('auth-feedback');
+    const lockBtn = document.getElementById('auth-lock-btn');
+    const unlockBtn = document.getElementById('auth-unlock-btn');
+    const pwGroup = document.getElementById('auth-password-group');
+    const hint = document.getElementById('auth-modal-hint');
+
+    fb.classList.add('hidden');
+    input.value = '';
+    lockBtn.classList.toggle('hidden', !state.isOwner);
+    unlockBtn.classList.toggle('hidden', state.isOwner);
+    pwGroup.classList.toggle('hidden', state.isOwner);
+
+    if (state.isOwner) {
+        hint.textContent = 'Owner edit access is currently unlocked on this browser.';
+    } else if (!getExpectedAuthHash()) {
+        hint.textContent = 'Local preview mode (no deployed password hash found). Click Unlock to enable editing locally.';
+    } else {
+        hint.textContent = 'Enter your owner password to unlock editing, photo uploads, and CSV management.';
+    }
+
+    backdrop.classList.remove('hidden');
+    if (!state.isOwner) input.focus();
+}
+
 // --- MODAL HANDLERS ---
 function syncModalFieldsForStatus() {
     const isWishlist = document.getElementById('kit-status').value === 'Wishlist';
@@ -746,10 +820,17 @@ function syncModalFieldsForStatus() {
 }
 
 function openKitModal(kitId = null, forceStatus = null) {
+    if (!state.isOwner) return;
     const backdrop = document.getElementById('kit-modal-backdrop');
     const form = document.getElementById('kit-form');
     const deleteBtn = document.getElementById('kit-delete-btn');
+    const deleteConfirmBox = document.getElementById('delete-confirm-box');
+    const deleteConfirmInput = document.getElementById('kit-delete-confirm-input');
+    const deleteConfirmBtn = document.getElementById('kit-delete-confirm-btn');
     form.reset();
+    deleteConfirmBox.classList.add('hidden');
+    deleteConfirmInput.value = '';
+    deleteConfirmBtn.disabled = true;
 
     if (kitId) {
         const kit = state.kits.find(k => k.id === kitId);
@@ -898,15 +979,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!kit) return;
 
         if (action === 'toggle-flag') {
+            if (!state.isOwner) return;
             const flag = target.dataset.flag;
             kit[flag] = !Boolean(kit[flag]);
             upsertKit(kit, false);
             renderAll();
         } else if (action === 'acquire-kit') {
+            if (!state.isOwner) return;
             openKitModal(kitId, 'Backlog');
         } else if (action === 'inspect-kit') {
             openInspectView(kitId);
         } else if (action === 'edit-kit') {
+            if (!state.isOwner) return;
             openKitModal(kitId);
         }
     });
@@ -950,7 +1034,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('kit-delete-btn').addEventListener('click', () => {
         const id = document.getElementById('kit-id').value;
-        if (!id) return;
+        const kit = state.kits.find(k => k.id === id);
+        if (!kit) return;
+        document.getElementById('delete-confirm-target-name').textContent = kit.name;
+        document.getElementById('kit-delete-confirm-input').value = '';
+        document.getElementById('kit-delete-confirm-btn').disabled = true;
+        document.getElementById('delete-confirm-box').classList.remove('hidden');
+        document.getElementById('kit-delete-confirm-input').focus();
+    });
+
+    document.getElementById('kit-delete-confirm-input').addEventListener('input', e => {
+        const id = document.getElementById('kit-id').value;
+        const kit = state.kits.find(k => k.id === id);
+        const matches = Boolean(kit && e.target.value.trim() === kit.name);
+        document.getElementById('kit-delete-confirm-btn').disabled = !matches;
+    });
+
+    document.getElementById('kit-delete-cancel-btn').addEventListener('click', () => {
+        document.getElementById('delete-confirm-box').classList.add('hidden');
+        document.getElementById('kit-delete-confirm-input').value = '';
+        document.getElementById('kit-delete-confirm-btn').disabled = true;
+    });
+
+    document.getElementById('kit-delete-confirm-btn').addEventListener('click', () => {
+        const id = document.getElementById('kit-id').value;
+        const kit = state.kits.find(k => k.id === id);
+        if (!kit) return;
+        if (document.getElementById('kit-delete-confirm-input').value.trim() !== kit.name) return;
         deleteKit(id);
         if (state.inspectedKitId === id) state.inspectedKitId = null;
         closeKitModal();
@@ -1020,6 +1130,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (state.inspectedKitId) openKitModal(state.inspectedKitId);
     });
     document.getElementById('inspect-status-select').addEventListener('change', e => {
+        if (!state.isOwner) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit) return;
         kit.status = e.target.value;
@@ -1027,6 +1138,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderAll();
     });
     document.getElementById('inspect-flags-row').addEventListener('click', e => {
+        if (!state.isOwner) return;
         const btn = e.target.closest('[data-inspect-flag]');
         if (!btn) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
@@ -1040,6 +1152,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Inspect Issues (Damaged / Missing Parts)
     document.getElementById('inspect-issue-form').addEventListener('submit', e => {
         e.preventDefault();
+        if (!state.isOwner) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit) return;
         const text = document.getElementById('inspect-issue-text').value.trim();
@@ -1053,6 +1166,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     document.getElementById('inspect-issues-list').addEventListener('click', e => {
+        if (!state.isOwner) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit) return;
         const toggleEl = e.target.closest('[data-issue-toggle]');
@@ -1073,6 +1187,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Inspect Build Notes
     document.getElementById('inspect-save-notes-btn').addEventListener('click', () => {
+        if (!state.isOwner) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit) return;
         kit.notes = document.getElementById('inspect-notes-input').value.trim();
@@ -1084,6 +1199,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Inspect Build Photos
     document.getElementById('inspect-photo-input').addEventListener('change', async e => {
+        if (!state.isOwner) return;
         const files = Array.from(e.target.files || []);
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit || !files.length) return;
@@ -1108,6 +1224,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!kit) return;
         const delBtn = e.target.closest('[data-photo-delete]');
         if (delBtn) {
+            if (!state.isOwner) return;
             e.stopPropagation();
             kit.photos = kit.photos.filter(p => p.id !== delBtn.dataset.photoDelete);
             upsertKit(kit, false);
@@ -1124,6 +1241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Inspect Add-Ons & Weapons Wishlist
     document.getElementById('inspect-addon-form').addEventListener('submit', e => {
         e.preventDefault();
+        if (!state.isOwner) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit) return;
         const name = document.getElementById('inspect-addon-name').value.trim();
@@ -1137,6 +1255,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     document.getElementById('inspect-addons-list').addEventListener('click', e => {
+        if (!state.isOwner) return;
         const kit = state.kits.find(k => k.id === state.inspectedKitId);
         if (!kit) return;
         const toggleEl = e.target.closest('[data-addon-toggle]');
@@ -1162,6 +1281,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('photo-lightbox').addEventListener('click', e => {
         if (e.target.id === 'photo-lightbox') {
             document.getElementById('photo-lightbox').classList.add('hidden');
+        }
+    });
+
+    // Owner Auth Modal
+    initOwnerAuth();
+    const authBackdrop = document.getElementById('auth-modal-backdrop');
+    document.getElementById('owner-auth-btn').addEventListener('click', openAuthModal);
+    document.getElementById('auth-modal-close').addEventListener('click', () => authBackdrop.classList.add('hidden'));
+    document.getElementById('auth-cancel-btn').addEventListener('click', () => authBackdrop.classList.add('hidden'));
+    authBackdrop.addEventListener('click', e => {
+        if (e.target.id === 'auth-modal-backdrop') authBackdrop.classList.add('hidden');
+    });
+
+    document.getElementById('auth-lock-btn').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEYS.OWNER_AUTH);
+        state.isOwner = false;
+        applyOwnerMode();
+        authBackdrop.classList.add('hidden');
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const expected = getExpectedAuthHash();
+        const fb = document.getElementById('auth-feedback');
+
+        if (!expected) {
+            localStorage.setItem(STORAGE_KEYS.OWNER_AUTH, 'local-unlocked');
+            state.isOwner = true;
+            applyOwnerMode();
+            authBackdrop.classList.add('hidden');
+            return;
+        }
+
+        const pw = document.getElementById('auth-password-input').value;
+        const hash = await sha256Hex(pw);
+        if (hash === expected) {
+            localStorage.setItem(STORAGE_KEYS.OWNER_AUTH, hash);
+            state.isOwner = true;
+            applyOwnerMode();
+            authBackdrop.classList.add('hidden');
+        } else {
+            fb.textContent = 'Incorrect owner password.';
+            fb.classList.add('error');
+            fb.classList.remove('hidden');
         }
     });
 

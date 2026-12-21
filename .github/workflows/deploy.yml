@@ -1,0 +1,48 @@
+name: Deploy Gunpla Dashboard to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inject SHA-256 Owner Auth Hash from secret
+        env:
+          OWNER_PASSWORD: ${{ secrets.password }}
+        run: |
+          if [ -n "$OWNER_PASSWORD" ]; then
+            HASH=$(printf '%s' "$OWNER_PASSWORD" | sha256sum | awk '{print $1}')
+            echo "window.OWNER_AUTH_HASH = '$HASH';" > auth-config.js
+          else
+            echo "window.OWNER_AUTH_HASH = '';" > auth-config.js
+          fi
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

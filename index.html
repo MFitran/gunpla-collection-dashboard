@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
 </head>
-<body>
+<body class="read-only">
 
     <header>
         <div class="header-content">
@@ -34,8 +34,11 @@
             </div>
 
             <div class="hotkeys-placeholder">
-                <button class="hotkey-btn" id="open-csv-modal-btn" type="button" title="CSV Import / Export">
+                <button class="hotkey-btn owner-only" id="open-csv-modal-btn" type="button" title="CSV Import / Export">
                     <span>CSV Data</span>
+                </button>
+                <button class="hotkey-btn" id="owner-auth-btn" type="button" title="Owner Edit Access">
+                    <span id="owner-auth-label">Owner</span>
                 </button>
                 <button class="hotkey-btn theme-toggle-btn" id="theme-toggle-btn" type="button" title="Switch color theme" aria-label="Switch color theme">
                     <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -47,7 +50,7 @@
                     </svg>
                     <span id="theme-toggle-label">Dark</span>
                 </button>
-                <button class="hotkey-btn hotkey-wishlist" id="add-wishlist-header-btn" type="button" title="Add Kit to Wishlist">
+                <button class="hotkey-btn hotkey-wishlist owner-only" id="add-wishlist-header-btn" type="button" title="Add Kit to Wishlist">
                     <span>+ Add Wishlist</span>
                 </button>
             </div>
@@ -461,6 +464,18 @@
                     </div>
                 </div>
 
+                <div id="delete-confirm-box" class="delete-confirm-box hidden">
+                    <div class="delete-confirm-header">
+                        <strong>Confirm Deletion</strong>
+                        <span>Type <code id="delete-confirm-target-name"></code> to mark this kit as <strong>Deleted</strong> in storage:</span>
+                    </div>
+                    <div class="delete-confirm-row">
+                        <input type="text" id="kit-delete-confirm-input" placeholder="Type exact model name..." autocomplete="off">
+                        <button type="button" class="btn-secondary" id="kit-delete-cancel-btn">Cancel</button>
+                        <button type="button" class="btn-danger" id="kit-delete-confirm-btn" disabled>Confirm Delete</button>
+                    </div>
+                </div>
+
                 <div class="modal-footer">
                     <div class="modal-footer-left">
                         <button type="button" class="btn-danger hidden" id="kit-delete-btn">Delete Kit</button>
@@ -509,6 +524,36 @@
         </div>
     </div>
 
+    <!-- Owner Access Modal -->
+    <div class="modal-backdrop hidden" id="auth-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-header">
+                <h2 id="auth-modal-title">Owner Edit Access</h2>
+                <button type="button" class="modal-close-btn" id="auth-modal-close" aria-label="Close">&times;</button>
+            </div>
+            <form id="auth-form" class="modal-body">
+                <p class="modal-hint" id="auth-modal-hint">
+                    Enter your owner password to unlock editing, photo uploads, and CSV management.
+                </p>
+                <div class="form-group" id="auth-password-group">
+                    <label for="auth-password-input">Owner Password</label>
+                    <input type="password" id="auth-password-input" placeholder="Enter password..." autocomplete="current-password">
+                </div>
+                <div id="auth-feedback" class="sb-feedback hidden"></div>
+                <div class="modal-footer">
+                    <div class="modal-footer-left">
+                        <button type="button" class="btn-secondary hidden" id="auth-lock-btn">Lock (Read-Only)</button>
+                    </div>
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="auth-cancel-btn">Cancel</button>
+                        <button type="submit" class="btn-primary" id="auth-unlock-btn">Unlock</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="auth-config.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

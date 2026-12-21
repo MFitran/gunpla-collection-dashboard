@@ -115,6 +115,37 @@ body {
     display: none !important;
 }
 
+/* --- READ-ONLY VS OWNER MODE --- */
+body.read-only .owner-only,
+body.read-only #inspect-status-select,
+body.read-only #inspect-edit-btn,
+body.read-only #inspect-issue-form,
+body.read-only .inspect-notes-actions,
+body.read-only label[for="inspect-photo-input"],
+body.read-only .inspect-photo-del,
+body.read-only #inspect-addon-form,
+body.read-only [data-issue-delete],
+body.read-only [data-addon-delete] {
+    display: none !important;
+}
+
+body.read-only .flag-toggle-btn,
+body.read-only [data-issue-toggle],
+body.read-only [data-addon-toggle] {
+    pointer-events: none;
+    cursor: default;
+}
+
+body.read-only #inspect-notes-input {
+    pointer-events: none;
+}
+
+.hotkey-btn.owner-unlocked {
+    background: var(--status-completed-soft);
+    border-color: rgba(5, 150, 105, 0.35);
+    color: var(--status-completed);
+}
+
 /* --- HEADER / NAVBAR --- */
 header {
     width: 100%;
@@ -984,6 +1015,57 @@ header {
     background: var(--danger-soft);
     border-color: var(--danger-border);
     color: var(--danger-text);
+}
+
+.btn-danger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.delete-confirm-box {
+    background: var(--danger-soft);
+    border: 1px solid var(--danger-border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.delete-confirm-header {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+    color: var(--danger-text);
+}
+
+.delete-confirm-header code {
+    background: var(--bg-surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.delete-confirm-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.delete-confirm-row input {
+    flex: 1;
+    min-width: 180px;
+    background: var(--bg-surface);
+    border: 1px solid var(--danger-border);
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    color: var(--text-primary);
+    font-family: 'Inter', sans-serif;
+    outline: none;
 }
 
 .modal-hint {
