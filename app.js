@@ -218,7 +218,7 @@ function saveLocalKits(markDirty = false) {
 
 async function fetchInternalCSVWithSource() {
     try {
-        const res = await fetch('kits.csv', { cache: 'no-store' });
+        const res = await fetch(`kits.csv?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
         const parsed = parseCSV(text);
