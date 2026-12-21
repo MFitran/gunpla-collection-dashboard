@@ -1,0 +1,1171 @@
+/* Gunpla Hangar & Build Telemetry Dashboard — Internal CSV Storage */
+
+const STORAGE_KEYS = {
+    KITS: 'gunpla-hangar-kits-v3',
+    THEME: 'gunpla-theme'
+};
+
+const CSV_HEADERS = [
+    'id', 'name', 'grade', 'scale', 'series', 'product_number',
+    'status', 'priority', 'panel_lined', 'decals_applied',
+    'top_coated', 'custom_painted', 'action_base_attached',
+    'price_idr', 'store_name', 'purchase_date', 'image_url', 'notes',
+    'photos_json', 'issues_json', 'addons_json'
+];
+
+const BOOLEAN_FIELDS = new Set([
+    'panel_lined', 'decals_applied', 'top_coated', 'custom_painted', 'action_base_attached'
+]);
+
+const FALLBACK_CSV = `id,name,grade,scale,series,product_number,status,priority,panel_lined,decals_applied,top_coated,custom_painted,action_base_attached,price_idr,store_name,purchase_date,image_url,notes
+kit-1,"ORX-005 Gaplant TR-5 [Hrairoo]",HG,1/144,Advance of Zeta,#073,Completed,Medium,true,true,true,false,true,420000,HobbyLink Jakarta,2026-08-14,,"Parts-forming MA transformation, super imposing silhouette on Action Base 5. Tight shoulder binders."
+kit-2,RX-93ff Nu Gundam,RG,1/144,Char's Counterattack,#SP,Detailed,High,true,true,false,false,true,890000,Multi Toys Senayan,2026-09-02,,"Long Range Fin Funnel is rock solid. Water-slide decals applied, waiting for matte top coat."
+kit-3,XXXG-00W0 Wing Gundam Zero EW Ver.Ka,MG,1/100,Gundam Wing,#215,In Progress,High,true,false,false,false,false,980000,Tokopedia - GunplaID,2026-10-18,,"Torso and twin buster rifle snapped. Need to panel line the individual wing feathers."
+kit-4,ZGMF-X10A Freedom Gundam,MGSD,Non-Scale,Gundam SEED,#001,Snap-Built,Medium,false,false,false,false,false,650000,Gundam Base Pop-Up,2026-11-05,,"Crazy inner frame detail for an SD kit. Silver metallic parts look great out of the box."
+kit-5,"MS-06S Char's Zaku II (The Origin)",HG,1/144,Gundam The Origin,#001,Backlog,Medium,false,false,false,false,false,340000,Shopee - MechaVault,2026-11-22,,"Picked up for weekend build. Anti-ship rifle looks massive."
+kit-6,HGCE ZGMF-X56S/α Force Impulse Gundam,HG,1/144,Gundam SEED Destiny,#198,Backlog,Medium,false,false,false,false,false,380000,Multi Toys Pluit,2026-12-12,assets/HGCE-Force-Impulse-Gundam-boxart.webp,"Purchased 12/12 at Multi Toys Pluit."
+kit-7,HGCE ZGMF-X666S Legend Gundam,HG,1/144,Gundam SEED Destiny,,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGCE-Legend-Gundam-box.webp,
+kit-8,HGAC XXXG-00W0 Wing Gundam Zero,HG,1/144,Gundam Wing,#174,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGAC-Wing-Gundam-Zero-box.webp,
+kit-9,HGGS GAT-X105E Strike Noir Gundam,HG,1/144,Gundam SEED Stargazer,#042,Wishlist,Medium,false,false,false,false,false,0,,,assets/HG-Strike-Noir-Gundam-boxart.webp,
+kit-10,HGUC MSZ-006 Zeta Gundam (2017),HG,1/144,Zeta Gundam,#203,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGUC-Z-Gundam-29-box.webp,
+kit-11,HGTWFM XVX-016RN Gundam Aerial Rebuild,HG,1/144,The Witch from Mercury,#019,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGTWFM-Gundam-Aerial-Rebuild-box.webp,
+kit-12,HGTWFM X-EX01 Gundam Calibarn,HG,1/144,The Witch from Mercury,#026,Wishlist,High,false,false,false,false,false,0,,,assets/HGTWFM-Gundam-Calibarn-box.webp,
+kit-13,HGAW GX-9901-DX Gundam Double X,HG,1/144,After War Gundam X,#163,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGAW-Gundam-Double-X-box.webp,
+kit-14,RG XXXG-00W0 Wing Gundam Zero EW,RG,1/144,Gundam Wing: Endless Waltz,#017,Wishlist,High,false,false,false,false,false,0,,,assets/RG_Wing_Gundam_Zero_boxart.webp,`;
+
+const STATUS_ORDER = {
+    'In Progress': 1,
+    'Detailed': 2,
+    'Snap-Built': 3,
+    'Backlog': 4,
+    'Completed': 5,
+    'Wishlist': 6
+};
+
+const WORK_FLAGS = [
+    { key: 'panel_lined', short: 'PL', label: 'Panel Lined' },
+    { key: 'decals_applied', short: 'DC', label: 'Decals Applied' },
+    { key: 'top_coated', short: 'TC', label: 'Top Coated' },
+    { key: 'custom_painted', short: 'PT', label: 'Custom Painted' },
+    { key: 'action_base_attached', short: 'AB', label: 'Action Base' }
+];
+
+const state = {
+    kits: [],
+    view: 'all', // 'all' | 'owned' | 'wishlist' | 'analytics'
+    inspectedKitId: null,
+    gradeFilter: 'ALL',
+    seriesFilter: 'ALL',
+    statusFilter: 'ALL',
+    sortBy: 'newest',
+    searchQuery: ''
+};
+
+// --- CSV PARSER & SERIALIZER ---
+function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+            if (ch === '"' && next === '"') {
+                cell += '"';
+                i++;
+            } else if (ch === '"') {
+                inQuotes = false;
+            } else {
+                cell += ch;
+            }
+        } else {
+            if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === ',') {
+                row.push(cell);
+                cell = '';
+            } else if (ch === '\r' && next === '\n') {
+                row.push(cell);
+                rows.push(row);
+                row = [];
+                cell = '';
+                i++;
+            } else if (ch === '\n' || ch === '\r') {
+                row.push(cell);
+                rows.push(row);
+                row = [];
+                cell = '';
+            } else {
+                cell += ch;
+            }
+        }
+    }
+    if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+    }
+
+    if (rows.length < 2) return [];
+    const headers = rows[0].map(h => h.trim());
+
+    return rows.slice(1)
+        .filter(r => r.some(val => val.trim() !== ''))
+        .map(r => {
+            const obj = {};
+            headers.forEach((h, idx) => {
+                const raw = (r[idx] ?? '').trim();
+                if (BOOLEAN_FIELDS.has(h)) {
+                    obj[h] = raw.toLowerCase() === 'true';
+                } else if (h === 'price_idr') {
+                    obj[h] = Number(raw) || 0;
+                } else if (h === 'photos_json' || h === 'issues_json' || h === 'addons_json') {
+                    const targetKey = h.replace('_json', '');
+                    try {
+                        const parsed = raw ? JSON.parse(raw) : [];
+                        obj[targetKey] = Array.isArray(parsed) ? parsed : [];
+                    } catch (e) {
+                        obj[targetKey] = [];
+                    }
+                } else {
+                    obj[h] = raw;
+                }
+            });
+            if (!Array.isArray(obj.photos)) obj.photos = [];
+            if (!Array.isArray(obj.issues)) obj.issues = [];
+            if (!Array.isArray(obj.addons)) obj.addons = [];
+            if (!obj.id) obj.id = generateId();
+            return obj;
+        });
+}
+
+function escapeCSVCell(val) {
+    const str = String(val ?? '');
+    if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+}
+
+function toCSV(kits) {
+    const lines = [CSV_HEADERS.join(',')];
+    kits.forEach(kit => {
+        const line = CSV_HEADERS.map(h => {
+            if (h === 'photos_json' || h === 'issues_json' || h === 'addons_json') {
+                const key = h.replace('_json', '');
+                const arr = Array.isArray(kit[key]) ? kit[key] : [];
+                return escapeCSVCell(arr.length ? JSON.stringify(arr) : '');
+            }
+            return escapeCSVCell(kit[h]);
+        }).join(',');
+        lines.push(line);
+    });
+    return lines.join('\n');
+}
+
+// --- FORMATTERS & HELPERS ---
+function formatIDR(amount) {
+    const num = Number(amount) || 0;
+    return 'Rp ' + num.toLocaleString('id-ID');
+}
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function statusClass(status) {
+    return 'status-' + String(status || 'backlog').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+}
+
+function generateId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+        return window.crypto.randomUUID();
+    }
+    return 'kit-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8);
+}
+
+// --- STORAGE (INTERNAL CSV + LOCALSTORAGE) ---
+function saveLocalKits() {
+    try {
+        localStorage.setItem(STORAGE_KEYS.KITS, JSON.stringify(state.kits));
+    } catch (e) {
+        console.warn('Unable to save kits to localStorage', e);
+    }
+}
+
+async function fetchInternalCSV() {
+    try {
+        const res = await fetch('kits.csv', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = await res.text();
+        const parsed = parseCSV(text);
+        if (parsed.length) return parsed;
+    } catch (e) {
+        // Fallback when opened directly via file:// or kits.csv missing
+    }
+    return parseCSV(FALLBACK_CSV);
+}
+
+async function initKits() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEYS.KITS);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) {
+                state.kits = parsed;
+                return;
+            }
+        }
+    } catch (e) {
+        // Ignore parse error and load CSV
+    }
+    state.kits = await fetchInternalCSV();
+    saveLocalKits();
+}
+
+function upsertKit(kit, isNew) {
+    if (isNew) {
+        state.kits.unshift(kit);
+    } else {
+        const idx = state.kits.findIndex(k => k.id === kit.id);
+        if (idx >= 0) state.kits[idx] = kit;
+    }
+    saveLocalKits();
+}
+
+function deleteKit(kitId) {
+    state.kits = state.kits.filter(k => k.id !== kitId);
+    saveLocalKits();
+}
+
+// --- FILTERING & SORTING ---
+function getFilteredKits() {
+    const q = state.searchQuery.trim().toLowerCase();
+
+    const filtered = state.kits.filter(kit => {
+        if (state.view === 'owned' && kit.status === 'Wishlist') return false;
+        if (state.view === 'wishlist' && kit.status !== 'Wishlist') return false;
+
+        if (state.gradeFilter !== 'ALL' && kit.grade !== state.gradeFilter) return false;
+        if (state.seriesFilter !== 'ALL' && kit.series !== state.seriesFilter) return false;
+        if (state.statusFilter !== 'ALL' && kit.status !== state.statusFilter) return false;
+
+        if (q) {
+            const haystack = [
+                kit.name,
+                kit.grade,
+                kit.series,
+                kit.product_number,
+                kit.store_name,
+                kit.notes
+            ].join(' ').toLowerCase();
+            if (!haystack.includes(q)) return false;
+        }
+        return true;
+    });
+
+    filtered.sort((a, b) => {
+        switch (state.sortBy) {
+            case 'price-desc':
+                return (Number(b.price_idr) || 0) - (Number(a.price_idr) || 0);
+            case 'price-asc':
+                return (Number(a.price_idr) || 0) - (Number(b.price_idr) || 0);
+            case 'name-asc':
+                return String(a.name).localeCompare(String(b.name));
+            case 'status':
+                return (STATUS_ORDER[a.status] || 99) - (STATUS_ORDER[b.status] || 99);
+            case 'newest':
+            default:
+                return String(b.purchase_date || '').localeCompare(String(a.purchase_date || ''));
+        }
+    });
+
+    return filtered;
+}
+
+// --- RENDERING ---
+function renderAll() {
+    populateSeriesDropdown();
+    renderKPIs();
+    renderTabBadges();
+    renderActiveView();
+}
+
+function renderActiveView() {
+    const isInspecting = Boolean(state.inspectedKitId && state.kits.some(k => k.id === state.inspectedKitId));
+    const isAnalytics = !isInspecting && state.view === 'analytics';
+
+    document.getElementById('kpi-bar').classList.toggle('hidden', isInspecting);
+    document.querySelector('.toolbar-row').classList.toggle('hidden', isInspecting);
+    document.getElementById('inspect-view').classList.toggle('hidden', !isInspecting);
+    document.getElementById('hangar-view').classList.toggle('hidden', isInspecting || isAnalytics);
+    document.getElementById('analytics-view').classList.toggle('hidden', !isAnalytics);
+    document.getElementById('filter-controls').classList.toggle('hidden', isInspecting || isAnalytics);
+
+    if (isInspecting) {
+        renderInspectView();
+    } else if (isAnalytics) {
+        renderAnalyticsCharts();
+    } else {
+        renderHangarGrid();
+    }
+}
+
+function populateSeriesDropdown() {
+    const select = document.getElementById('filter-series');
+    const prev = state.seriesFilter;
+    const seriesSet = new Set(state.kits.map(k => k.series).filter(Boolean));
+    const sorted = Array.from(seriesSet).sort((a, b) => a.localeCompare(b));
+
+    select.innerHTML = '<option value="ALL">All Series</option>';
+    sorted.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = s;
+        select.appendChild(opt);
+    });
+
+    select.value = seriesSet.has(prev) ? prev : 'ALL';
+    state.seriesFilter = select.value;
+}
+
+function renderKPIs() {
+    const owned = state.kits.filter(k => k.status !== 'Wishlist');
+    const wishlist = state.kits.filter(k => k.status === 'Wishlist');
+
+    const completed = owned.filter(k => k.status === 'Completed');
+    const wip = owned.filter(k => ['In Progress', 'Snap-Built', 'Detailed'].includes(k.status));
+    const backlog = owned.filter(k => k.status === 'Backlog');
+
+    const totalSpent = owned.reduce((sum, k) => sum + (Number(k.price_idr) || 0), 0);
+    const avgSpent = owned.length ? Math.round(totalSpent / owned.length) : 0;
+    const completionRate = owned.length ? Math.round((completed.length / owned.length) * 100) : 0;
+
+    document.getElementById('kpi-completed-count').textContent = completed.length;
+    document.getElementById('kpi-wip-count').textContent = wip.length;
+    document.getElementById('kpi-backlog-count').textContent = backlog.length;
+
+    document.getElementById('kpi-owned-total').textContent = owned.length;
+    document.getElementById('kpi-owned-sub').textContent = `${wishlist.length} in Wishlist`;
+
+    document.getElementById('kpi-total-spent').textContent = formatIDR(totalSpent);
+    document.getElementById('kpi-avg-spent').textContent = `Avg ${formatIDR(avgSpent)} / kit`;
+
+    document.getElementById('kpi-completion-rate').textContent = `${completionRate}%`;
+    document.getElementById('kpi-completion-bar').style.width = `${completionRate}%`;
+
+    document.getElementById('kpi-backlog-kpi').textContent = backlog.length;
+    document.getElementById('kpi-wishlist-count').textContent = `${wishlist.length} in Wishlist`;
+}
+
+function renderTabBadges() {
+    const ownedCount = state.kits.filter(k => k.status !== 'Wishlist').length;
+    const wishlistCount = state.kits.filter(k => k.status === 'Wishlist').length;
+    document.getElementById('badge-owned').textContent = ownedCount;
+    document.getElementById('badge-wishlist').textContent = wishlistCount;
+    document.getElementById('badge-all').textContent = state.kits.length;
+}
+
+function renderHangarGrid() {
+    const grid = document.getElementById('hangar-grid');
+    const emptyState = document.getElementById('empty-state');
+    const kits = getFilteredKits();
+
+    if (!kits.length) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+    }
+
+    emptyState.classList.add('hidden');
+
+    grid.innerHTML = kits.map(kit => {
+        const sClass = statusClass(kit.status);
+
+        const mediaHtml = kit.image_url
+            ? `<img src="${escapeHtml(kit.image_url)}" alt="${escapeHtml(kit.name)}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+               <div class="kit-placeholder-art" style="display:none;">
+                   <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
+                   <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
+               </div>`
+            : `<div class="kit-placeholder-art">
+                   <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
+                   <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
+               </div>`;
+
+        const isWishlist = kit.status === 'Wishlist';
+        const flagsHtml = isWishlist
+            ? ''
+            : `<div class="kit-flags-row">${WORK_FLAGS.map(f => {
+                const active = Boolean(kit[f.key]);
+                return `<button type="button" class="flag-toggle-btn ${active ? 'active' : ''}" data-action="toggle-flag" data-kit-id="${escapeHtml(kit.id)}" data-flag="${f.key}" title="${f.label}">${f.short}</button>`;
+            }).join('')}</div>`;
+
+        const acquireBtn = isWishlist
+            ? `<button type="button" class="btn-xs btn-xs-accent" data-action="acquire-kit" data-kit-id="${escapeHtml(kit.id)}" title="Mark as purchased and move to Backlog">Acquire</button>`
+            : '';
+
+        const footerPriceHtml = isWishlist
+            ? `<div class="kit-price-block">
+                   <span class="kit-price">Hunting List</span>
+                   <span class="kit-store">${escapeHtml(kit.store_name || 'Target: Any Hobby Shop')}</span>
+               </div>`
+            : `<div class="kit-price-block">
+                   <span class="kit-price">${formatIDR(kit.price_idr)}</span>
+                   <span class="kit-store">${escapeHtml(kit.store_name || 'No store')} ${kit.purchase_date ? '&bull; ' + escapeHtml(kit.purchase_date) : ''}</span>
+               </div>`;
+
+        const primaryClickAction = isWishlist ? 'edit-kit' : 'inspect-kit';
+        const inspectBtn = isWishlist
+            ? ''
+            : `<button type="button" class="btn-xs btn-xs-accent" data-action="inspect-kit" data-kit-id="${escapeHtml(kit.id)}">Inspect</button>`;
+
+        return `
+            <article class="kit-card" data-kit-id="${escapeHtml(kit.id)}">
+                <div class="kit-card-media" data-action="${primaryClickAction}" data-kit-id="${escapeHtml(kit.id)}">
+                    ${mediaHtml}
+                    <div class="kit-media-badges-top">
+                        <span class="grade-badge">${escapeHtml(kit.grade)} ${escapeHtml(kit.scale)}</span>
+                        <span class="status-pill ${sClass}">${escapeHtml(kit.status)}</span>
+                    </div>
+                </div>
+
+                <div class="kit-card-body">
+                    <div class="kit-card-header" data-action="${primaryClickAction}" data-kit-id="${escapeHtml(kit.id)}">
+                        <h3 class="kit-card-title">${escapeHtml(kit.name)}</h3>
+                        <div class="kit-card-series">${escapeHtml(kit.series || 'Universal Century')} ${kit.product_number ? '&bull; ' + escapeHtml(kit.product_number) : ''}</div>
+                    </div>
+
+                    ${kit.notes ? `<p class="kit-notes-preview">${escapeHtml(kit.notes)}</p>` : ''}
+
+                    ${flagsHtml}
+                </div>
+
+                <div class="kit-card-footer">
+                    ${footerPriceHtml}
+                    <div class="kit-card-actions">
+                        ${acquireBtn}
+                        ${inspectBtn}
+                        <button type="button" class="btn-xs" data-action="edit-kit" data-kit-id="${escapeHtml(kit.id)}">Edit</button>
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+// --- ANALYTICS (PLOTLY) ---
+function getThemePlotColors() {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    return {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        text: isDark ? '#F4F4F5' : '#0F172A',
+        grid: isDark ? '#2A2A30' : '#E2E8F0',
+        accent: isDark ? '#6B9BD2' : '#2563EB',
+        palette: ['#2563EB', '#059669', '#D97706', '#7C3AED', '#0891B2', '#DB2777', '#64748B']
+    };
+}
+
+function renderAnalyticsCharts() {
+    if (state.view !== 'analytics' || typeof Plotly === 'undefined') return;
+
+    const colors = getThemePlotColors();
+    const owned = state.kits.filter(k => k.status !== 'Wishlist');
+    const plotConfig = { displayModeBar: false, responsive: true };
+    const baseFont = { family: 'Inter, sans-serif', size: 11, color: colors.text };
+
+    // 1. Grade Distribution
+    const gradeCounts = {};
+    owned.forEach(k => {
+        gradeCounts[k.grade] = (gradeCounts[k.grade] || 0) + 1;
+    });
+    const grades = Object.keys(gradeCounts);
+    const gradeVals = grades.map(g => gradeCounts[g]);
+
+    Plotly.react('chart-grade', [{
+        type: 'pie',
+        labels: grades.length ? grades : ['No Kits'],
+        values: gradeVals.length ? gradeVals : [1],
+        hole: 0.45,
+        marker: { colors: colors.palette },
+        textinfo: grades.length ? 'label+value' : 'none',
+        textposition: 'inside',
+        insidetextorientation: 'horizontal',
+        textfont: { size: 11, color: '#FFFFFF' }
+    }], {
+        margin: { t: 12, b: 12, l: 12, r: 12 },
+        paper_bgcolor: colors.paper_bgcolor,
+        font: baseFont,
+        showlegend: true,
+        legend: { orientation: 'v', x: 1, y: 0.5 }
+    }, plotConfig);
+
+    // 2. Series Breakdown
+    const seriesCounts = {};
+    owned.forEach(k => {
+        const s = k.series || 'Other';
+        seriesCounts[s] = (seriesCounts[s] || 0) + 1;
+    });
+    const sortedSeries = Object.entries(seriesCounts).sort((a, b) => a[1] - b[1]).slice(-10);
+
+    Plotly.react('chart-series', [{
+        type: 'bar',
+        orientation: 'h',
+        x: sortedSeries.map(item => item[1]),
+        y: sortedSeries.map(item => item[0]),
+        marker: { color: colors.accent, opacity: 0.88 }
+    }], {
+        margin: { t: 10, b: 28, l: 130, r: 16 },
+        paper_bgcolor: colors.paper_bgcolor,
+        plot_bgcolor: colors.plot_bgcolor,
+        font: baseFont,
+        xaxis: { gridcolor: colors.grid, dtick: 1, zeroline: false },
+        yaxis: { automargin: true }
+    }, plotConfig);
+
+    // 3. Monthly Spending (IDR)
+    const monthly = {};
+    owned.forEach(k => {
+        if (!k.purchase_date) return;
+        const ym = String(k.purchase_date).slice(0, 7);
+        monthly[ym] = (monthly[ym] || 0) + (Number(k.price_idr) || 0);
+    });
+    const months = Object.keys(monthly).sort();
+    const spendVals = months.map(m => monthly[m]);
+
+    Plotly.react('chart-spending', [{
+        type: 'bar',
+        x: months,
+        y: spendVals,
+        marker: { color: '#059669', opacity: 0.88 },
+        hovertemplate: '%{x}<br>Rp %{y:,.0f}<extra></extra>'
+    }], {
+        margin: { t: 12, b: 32, l: 65, r: 16 },
+        paper_bgcolor: colors.paper_bgcolor,
+        plot_bgcolor: colors.plot_bgcolor,
+        font: baseFont,
+        xaxis: { gridcolor: colors.grid },
+        yaxis: { gridcolor: colors.grid, zeroline: false }
+    }, plotConfig);
+}
+
+// --- IMAGE UPLOAD HELPER ---
+function setModalImagePreview(src, labelText = '') {
+    const hiddenInput = document.getElementById('kit-image');
+    const preview = document.getElementById('kit-image-preview');
+    const nameEl = document.getElementById('kit-image-name');
+    const clearBtn = document.getElementById('kit-image-clear');
+
+    hiddenInput.value = src || '';
+    if (src) {
+        preview.src = src;
+        preview.classList.remove('hidden');
+        clearBtn.classList.remove('hidden');
+        nameEl.textContent = labelText || (src.startsWith('data:') ? 'Uploaded image ready' : src);
+    } else {
+        preview.removeAttribute('src');
+        preview.classList.add('hidden');
+        clearBtn.classList.add('hidden');
+        nameEl.textContent = 'No picture selected';
+    }
+}
+
+function readAndCompressImage(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.onload = ev => {
+            const dataUrl = ev.target.result;
+            if (file.size <= 180 * 1024) {
+                resolve(dataUrl);
+                return;
+            }
+            const img = new Image();
+            img.onerror = () => resolve(dataUrl);
+            img.onload = () => {
+                const maxW = 640;
+                const scale = img.width > maxW ? maxW / img.width : 1;
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const compressed = canvas.toDataURL('image/webp', 0.85);
+                resolve(compressed || dataUrl);
+            };
+            img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+// --- INSPECT VIEW (OWNED KIT DETAIL PAGE) ---
+function openInspectView(kitId) {
+    state.inspectedKitId = kitId;
+    renderActiveView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeInspectView() {
+    state.inspectedKitId = null;
+    renderAll();
+}
+
+function renderInspectView() {
+    const kit = state.kits.find(k => k.id === state.inspectedKitId);
+    if (!kit) {
+        closeInspectView();
+        return;
+    }
+
+    if (!Array.isArray(kit.photos)) kit.photos = [];
+    if (!Array.isArray(kit.issues)) kit.issues = [];
+    if (!Array.isArray(kit.addons)) kit.addons = [];
+
+    document.getElementById('inspect-status-select').value = kit.status === 'Wishlist' ? 'Backlog' : kit.status;
+    document.getElementById('inspect-title').textContent = kit.name;
+    document.getElementById('inspect-subtitle').textContent = `${kit.series || 'Universal Century'}${kit.product_number ? ' • ' + kit.product_number : ''}`;
+
+    const heroMedia = document.getElementById('inspect-hero-media');
+    heroMedia.innerHTML = kit.image_url
+        ? `<img src="${escapeHtml(kit.image_url)}" alt="${escapeHtml(kit.name)}">`
+        : `<div class="kit-placeholder-art">
+               <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
+               <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
+           </div>`;
+
+    document.getElementById('inspect-badges').innerHTML = `
+        <span class="grade-badge">${escapeHtml(kit.grade)} ${escapeHtml(kit.scale)}</span>
+        <span class="status-pill ${statusClass(kit.status)}">${escapeHtml(kit.status)}</span>
+    `;
+
+    document.getElementById('inspect-meta').innerHTML = `
+        <div class="inspect-meta-item">
+            <span class="inspect-meta-label">Price</span>
+            <span class="inspect-meta-val">${formatIDR(kit.price_idr)}</span>
+        </div>
+        <div class="inspect-meta-item">
+            <span class="inspect-meta-label">Store</span>
+            <span class="inspect-meta-val">${escapeHtml(kit.store_name || '—')}</span>
+        </div>
+        <div class="inspect-meta-item">
+            <span class="inspect-meta-label">Purchased</span>
+            <span class="inspect-meta-val">${escapeHtml(kit.purchase_date || '—')}</span>
+        </div>
+    `;
+
+    document.getElementById('inspect-flags-row').innerHTML = WORK_FLAGS.map(f => {
+        const active = Boolean(kit[f.key]);
+        return `<button type="button" class="flag-toggle-btn ${active ? 'active' : ''}" data-inspect-flag="${f.key}" title="${f.label}">${f.label}</button>`;
+    }).join('');
+
+    document.getElementById('inspect-notes-input').value = kit.notes || '';
+    document.getElementById('inspect-notes-saved').classList.add('hidden');
+
+    renderInspectIssues(kit);
+    renderInspectPhotos(kit);
+    renderInspectAddons(kit);
+}
+
+function renderInspectIssues(kit) {
+    const container = document.getElementById('inspect-issues-list');
+    if (!kit.issues.length) {
+        container.innerHTML = '<div class="inspect-list-empty">No damaged or missing parts logged.</div>';
+        return;
+    }
+    container.innerHTML = kit.issues.map(item => {
+        const tagClass = 'tag-' + String(item.type || 'other').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        return `
+            <div class="inspect-list-item ${item.resolved ? 'done' : ''}">
+                <div class="inspect-item-left">
+                    <input type="checkbox" data-issue-toggle="${escapeHtml(item.id)}" ${item.resolved ? 'checked' : ''} title="Mark resolved">
+                    <span class="inspect-item-tag ${tagClass}">${escapeHtml(item.type || 'Other')}</span>
+                    <span class="inspect-item-text">${escapeHtml(item.text)}</span>
+                </div>
+                <button type="button" class="btn-xs" data-issue-delete="${escapeHtml(item.id)}" title="Remove">&times;</button>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderInspectPhotos(kit) {
+    const grid = document.getElementById('inspect-photos-grid');
+    document.getElementById('inspect-photos-count').textContent = `${kit.photos.length} photo${kit.photos.length === 1 ? '' : 's'} uploaded`;
+    if (!kit.photos.length) {
+        grid.innerHTML = '<div class="inspect-list-empty" style="grid-column: 1 / -1;">No build photos yet. Upload pictures you took of this model.</div>';
+        return;
+    }
+    grid.innerHTML = kit.photos.map(p => `
+        <div class="inspect-photo-tile" data-photo-view="${escapeHtml(p.id)}">
+            <img src="${escapeHtml(p.src)}" alt="${escapeHtml(p.name || kit.name)}">
+            <button type="button" class="inspect-photo-del" data-photo-delete="${escapeHtml(p.id)}" title="Delete photo">&times;</button>
+        </div>
+    `).join('');
+}
+
+function renderInspectAddons(kit) {
+    const container = document.getElementById('inspect-addons-list');
+    const remaining = kit.addons.filter(a => !a.acquired).length;
+    document.getElementById('inspect-addons-count').textContent = `${kit.addons.length} item${kit.addons.length === 1 ? '' : 's'} (${remaining} wanted)`;
+    if (!kit.addons.length) {
+        container.innerHTML = '<div class="inspect-list-empty">No add-ons or weapons in this kit\'s wishlist yet.</div>';
+        return;
+    }
+    container.innerHTML = kit.addons.map(a => `
+        <div class="inspect-list-item ${a.acquired ? 'done' : ''}">
+            <div class="inspect-item-left">
+                <input type="checkbox" data-addon-toggle="${escapeHtml(a.id)}" ${a.acquired ? 'checked' : ''} title="Mark acquired">
+                <span class="inspect-item-tag">${escapeHtml(a.category || 'Option Parts')}</span>
+                <span class="inspect-item-text">${escapeHtml(a.name)}</span>
+            </div>
+            <button type="button" class="btn-xs" data-addon-delete="${escapeHtml(a.id)}" title="Remove">&times;</button>
+        </div>
+    `).join('');
+}
+
+function openLightbox(src, caption = '') {
+    document.getElementById('lightbox-img').src = src;
+    document.getElementById('lightbox-caption').textContent = caption;
+    document.getElementById('photo-lightbox').classList.remove('hidden');
+}
+
+// --- MODAL HANDLERS ---
+function syncModalFieldsForStatus() {
+    const isWishlist = document.getElementById('kit-status').value === 'Wishlist';
+    document.getElementById('owned-cost-row').classList.toggle('hidden', isWishlist);
+    document.getElementById('work-log-section').classList.toggle('hidden', isWishlist);
+    document.getElementById('sourcing-section-title').textContent = isWishlist ? 'Hunting & Sourcing' : 'Cost & Sourcing';
+}
+
+function openKitModal(kitId = null, forceStatus = null) {
+    const backdrop = document.getElementById('kit-modal-backdrop');
+    const form = document.getElementById('kit-form');
+    const deleteBtn = document.getElementById('kit-delete-btn');
+    form.reset();
+
+    if (kitId) {
+        const kit = state.kits.find(k => k.id === kitId);
+        if (!kit) return;
+        const targetStatus = forceStatus || kit.status || 'Backlog';
+        document.getElementById('kit-modal-title').textContent = forceStatus === 'Backlog'
+            ? `Acquire Kit: ${kit.name}`
+            : `Edit: ${kit.name}`;
+        document.getElementById('kit-id').value = kit.id;
+        document.getElementById('kit-name').value = kit.name || '';
+        document.getElementById('kit-grade').value = kit.grade || 'HG';
+        document.getElementById('kit-scale').value = kit.scale || '1/144';
+        document.getElementById('kit-number').value = kit.product_number || '';
+        document.getElementById('kit-series').value = kit.series || '';
+        document.getElementById('kit-status').value = targetStatus;
+        document.getElementById('kit-price').value = kit.price_idr || '';
+        document.getElementById('kit-date').value = kit.purchase_date || (forceStatus === 'Backlog' ? new Date().toISOString().slice(0, 10) : '');
+        document.getElementById('kit-store').value = kit.store_name || '';
+        setModalImagePreview(kit.image_url || '');
+        document.getElementById('flag-panel-lined').checked = Boolean(kit.panel_lined);
+        document.getElementById('flag-decals').checked = Boolean(kit.decals_applied);
+        document.getElementById('flag-top-coated').checked = Boolean(kit.top_coated);
+        document.getElementById('flag-custom-painted').checked = Boolean(kit.custom_painted);
+        document.getElementById('flag-action-base').checked = Boolean(kit.action_base_attached);
+        document.getElementById('kit-notes').value = kit.notes || '';
+        deleteBtn.classList.remove('hidden');
+    } else {
+        const defaultStatus = forceStatus || (state.view === 'wishlist' ? 'Wishlist' : 'Backlog');
+        document.getElementById('kit-modal-title').textContent = defaultStatus === 'Wishlist' ? 'Add to Wishlist' : 'Add Gunpla Kit';
+        document.getElementById('kit-id').value = '';
+        document.getElementById('kit-status').value = defaultStatus;
+        document.getElementById('kit-date').value = defaultStatus === 'Wishlist' ? '' : new Date().toISOString().slice(0, 10);
+        setModalImagePreview('');
+        deleteBtn.classList.add('hidden');
+    }
+
+    syncModalFieldsForStatus();
+    backdrop.classList.remove('hidden');
+}
+
+function closeKitModal() {
+    document.getElementById('kit-modal-backdrop').classList.add('hidden');
+}
+
+function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    document.getElementById('theme-toggle-label').textContent = theme === 'dark' ? 'Light' : 'Dark';
+    renderAnalyticsCharts();
+}
+
+function showCsvFeedback(msg, isError = false) {
+    const fb = document.getElementById('csv-feedback');
+    fb.textContent = msg;
+    fb.classList.toggle('error', isError);
+    fb.classList.remove('hidden');
+}
+
+// --- INITIALIZATION & EVENT BINDING ---
+document.addEventListener('DOMContentLoaded', async () => {
+    await initKits();
+
+    const currentTheme = document.documentElement.dataset.theme || 'light';
+    document.getElementById('theme-toggle-label').textContent = currentTheme === 'dark' ? 'Light' : 'Dark';
+
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+    });
+
+    document.getElementById('add-wishlist-header-btn').addEventListener('click', () => openKitModal(null, 'Wishlist'));
+    document.getElementById('kit-status').addEventListener('change', syncModalFieldsForStatus);
+
+    document.getElementById('kit-image-file').addEventListener('change', async e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            alert('Please select a valid image file (PNG, JPG, WEBP, GIF, AVIF).');
+            e.target.value = '';
+            return;
+        }
+        try {
+            const dataUrl = await readAndCompressImage(file);
+            setModalImagePreview(dataUrl, file.name);
+        } catch (err) {
+            alert('Could not load the selected image.');
+        }
+        e.target.value = '';
+    });
+
+    document.getElementById('kit-image-clear').addEventListener('click', () => {
+        setModalImagePreview('');
+    });
+
+    // View tabs
+    document.querySelectorAll('.view-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            state.view = tab.dataset.view;
+            renderActiveView();
+        });
+    });
+
+    // Filters & search
+    document.getElementById('filter-grade').addEventListener('change', e => {
+        state.gradeFilter = e.target.value;
+        renderHangarGrid();
+    });
+    document.getElementById('filter-series').addEventListener('change', e => {
+        state.seriesFilter = e.target.value;
+        renderHangarGrid();
+    });
+    document.getElementById('filter-status').addEventListener('change', e => {
+        state.statusFilter = e.target.value;
+        renderHangarGrid();
+    });
+    document.getElementById('sort-by').addEventListener('change', e => {
+        state.sortBy = e.target.value;
+        renderHangarGrid();
+    });
+    document.getElementById('kit-search').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        renderHangarGrid();
+    });
+
+    document.getElementById('empty-reset-btn').addEventListener('click', () => {
+        state.searchQuery = '';
+        state.gradeFilter = 'ALL';
+        state.seriesFilter = 'ALL';
+        state.statusFilter = 'ALL';
+        document.getElementById('kit-search').value = '';
+        document.getElementById('filter-grade').value = 'ALL';
+        document.getElementById('filter-series').value = 'ALL';
+        document.getElementById('filter-status').value = 'ALL';
+        renderHangarGrid();
+    });
+
+    // Hangar grid delegated clicks
+    document.getElementById('hangar-grid').addEventListener('click', e => {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const action = target.dataset.action;
+        const kitId = target.dataset.kitId;
+        const kit = state.kits.find(k => k.id === kitId);
+        if (!kit) return;
+
+        if (action === 'toggle-flag') {
+            const flag = target.dataset.flag;
+            kit[flag] = !Boolean(kit[flag]);
+            upsertKit(kit, false);
+            renderAll();
+        } else if (action === 'acquire-kit') {
+            openKitModal(kitId, 'Backlog');
+        } else if (action === 'inspect-kit') {
+            openInspectView(kitId);
+        } else if (action === 'edit-kit') {
+            openKitModal(kitId);
+        }
+    });
+
+    // Kit Modal form submit & delete
+    document.getElementById('kit-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const existingId = document.getElementById('kit-id').value;
+        const isNew = !existingId;
+        const status = document.getElementById('kit-status').value;
+        const isWishlist = status === 'Wishlist';
+        const existingKit = existingId ? state.kits.find(k => k.id === existingId) : null;
+        const kit = {
+            id: existingId || generateId(),
+            name: document.getElementById('kit-name').value.trim(),
+            grade: document.getElementById('kit-grade').value,
+            scale: document.getElementById('kit-scale').value,
+            product_number: document.getElementById('kit-number').value.trim(),
+            series: document.getElementById('kit-series').value.trim() || 'Universal Century',
+            status: status,
+            priority: 'Medium',
+            price_idr: isWishlist ? 0 : (Number(document.getElementById('kit-price').value) || 0),
+            purchase_date: isWishlist ? '' : (document.getElementById('kit-date').value || ''),
+            store_name: document.getElementById('kit-store').value.trim(),
+            image_url: document.getElementById('kit-image').value.trim(),
+            panel_lined: isWishlist ? false : document.getElementById('flag-panel-lined').checked,
+            decals_applied: isWishlist ? false : document.getElementById('flag-decals').checked,
+            top_coated: isWishlist ? false : document.getElementById('flag-top-coated').checked,
+            custom_painted: isWishlist ? false : document.getElementById('flag-custom-painted').checked,
+            action_base_attached: isWishlist ? false : document.getElementById('flag-action-base').checked,
+            notes: document.getElementById('kit-notes').value.trim(),
+            photos: existingKit && Array.isArray(existingKit.photos) ? existingKit.photos : [],
+            issues: existingKit && Array.isArray(existingKit.issues) ? existingKit.issues : [],
+            addons: existingKit && Array.isArray(existingKit.addons) ? existingKit.addons : []
+        };
+
+        upsertKit(kit, isNew);
+        closeKitModal();
+        renderAll();
+    });
+
+    document.getElementById('kit-delete-btn').addEventListener('click', () => {
+        const id = document.getElementById('kit-id').value;
+        if (!id) return;
+        deleteKit(id);
+        if (state.inspectedKitId === id) state.inspectedKitId = null;
+        closeKitModal();
+        renderAll();
+    });
+
+    document.getElementById('kit-modal-close').addEventListener('click', closeKitModal);
+    document.getElementById('kit-cancel-btn').addEventListener('click', closeKitModal);
+    document.getElementById('kit-modal-backdrop').addEventListener('click', e => {
+        if (e.target.id === 'kit-modal-backdrop') closeKitModal();
+    });
+
+    // CSV Data Modal
+    const csvBackdrop = document.getElementById('csv-modal-backdrop');
+    document.getElementById('open-csv-modal-btn').addEventListener('click', () => {
+        document.getElementById('csv-feedback').classList.add('hidden');
+        csvBackdrop.classList.remove('hidden');
+    });
+    document.getElementById('csv-modal-close').addEventListener('click', () => {
+        csvBackdrop.classList.add('hidden');
+    });
+    csvBackdrop.addEventListener('click', e => {
+        if (e.target.id === 'csv-modal-backdrop') csvBackdrop.classList.add('hidden');
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+        const csvContent = toCSV(state.kits);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kits.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+        showCsvFeedback(`Exported ${state.kits.length} kits to kits.csv.`);
+    });
+
+    document.getElementById('import-csv-input').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+            const parsed = parseCSV(ev.target.result);
+            if (!parsed.length) {
+                showCsvFeedback('No valid rows found in CSV.', true);
+                return;
+            }
+            state.kits = parsed;
+            saveLocalKits();
+            renderAll();
+            showCsvFeedback(`Imported ${parsed.length} kits from ${file.name}.`);
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+    });
+
+    document.getElementById('reload-csv-btn').addEventListener('click', async () => {
+        state.kits = await fetchInternalCSV();
+        saveLocalKits();
+        renderAll();
+        showCsvFeedback(`Reloaded ${state.kits.length} kits from kits.csv.`);
+    });
+
+    // Inspect View Events
+    document.getElementById('inspect-back-btn').addEventListener('click', closeInspectView);
+    document.getElementById('inspect-edit-btn').addEventListener('click', () => {
+        if (state.inspectedKitId) openKitModal(state.inspectedKitId);
+    });
+    document.getElementById('inspect-status-select').addEventListener('change', e => {
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        kit.status = e.target.value;
+        upsertKit(kit, false);
+        renderAll();
+    });
+    document.getElementById('inspect-flags-row').addEventListener('click', e => {
+        const btn = e.target.closest('[data-inspect-flag]');
+        if (!btn) return;
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        const flag = btn.dataset.inspectFlag;
+        kit[flag] = !Boolean(kit[flag]);
+        upsertKit(kit, false);
+        renderAll();
+    });
+
+    // Inspect Issues (Damaged / Missing Parts)
+    document.getElementById('inspect-issue-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        const text = document.getElementById('inspect-issue-text').value.trim();
+        const type = document.getElementById('inspect-issue-type').value;
+        if (!text) return;
+        if (!Array.isArray(kit.issues)) kit.issues = [];
+        kit.issues.unshift({ id: generateId(), text, type, resolved: false });
+        document.getElementById('inspect-issue-text').value = '';
+        upsertKit(kit, false);
+        renderInspectIssues(kit);
+    });
+
+    document.getElementById('inspect-issues-list').addEventListener('click', e => {
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        const toggleEl = e.target.closest('[data-issue-toggle]');
+        const delEl = e.target.closest('[data-issue-delete]');
+        if (toggleEl) {
+            const issue = kit.issues.find(i => i.id === toggleEl.dataset.issueToggle);
+            if (issue) {
+                issue.resolved = !issue.resolved;
+                upsertKit(kit, false);
+                renderInspectIssues(kit);
+            }
+        } else if (delEl) {
+            kit.issues = kit.issues.filter(i => i.id !== delEl.dataset.issueDelete);
+            upsertKit(kit, false);
+            renderInspectIssues(kit);
+        }
+    });
+
+    // Inspect Build Notes
+    document.getElementById('inspect-save-notes-btn').addEventListener('click', () => {
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        kit.notes = document.getElementById('inspect-notes-input').value.trim();
+        upsertKit(kit, false);
+        const savedPill = document.getElementById('inspect-notes-saved');
+        savedPill.classList.remove('hidden');
+        setTimeout(() => savedPill.classList.add('hidden'), 1800);
+    });
+
+    // Inspect Build Photos
+    document.getElementById('inspect-photo-input').addEventListener('change', async e => {
+        const files = Array.from(e.target.files || []);
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit || !files.length) return;
+        if (!Array.isArray(kit.photos)) kit.photos = [];
+
+        for (const file of files) {
+            if (!file.type.startsWith('image/')) continue;
+            try {
+                const src = await readAndCompressImage(file);
+                kit.photos.unshift({ id: generateId(), src, name: file.name });
+            } catch (err) {
+                console.warn('Skipped photo:', file.name);
+            }
+        }
+        upsertKit(kit, false);
+        renderInspectPhotos(kit);
+        e.target.value = '';
+    });
+
+    document.getElementById('inspect-photos-grid').addEventListener('click', e => {
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        const delBtn = e.target.closest('[data-photo-delete]');
+        if (delBtn) {
+            e.stopPropagation();
+            kit.photos = kit.photos.filter(p => p.id !== delBtn.dataset.photoDelete);
+            upsertKit(kit, false);
+            renderInspectPhotos(kit);
+            return;
+        }
+        const tile = e.target.closest('[data-photo-view]');
+        if (tile) {
+            const photo = kit.photos.find(p => p.id === tile.dataset.photoView);
+            if (photo) openLightbox(photo.src, photo.name || kit.name);
+        }
+    });
+
+    // Inspect Add-Ons & Weapons Wishlist
+    document.getElementById('inspect-addon-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        const name = document.getElementById('inspect-addon-name').value.trim();
+        const category = document.getElementById('inspect-addon-category').value;
+        if (!name) return;
+        if (!Array.isArray(kit.addons)) kit.addons = [];
+        kit.addons.unshift({ id: generateId(), name, category, acquired: false });
+        document.getElementById('inspect-addon-name').value = '';
+        upsertKit(kit, false);
+        renderInspectAddons(kit);
+    });
+
+    document.getElementById('inspect-addons-list').addEventListener('click', e => {
+        const kit = state.kits.find(k => k.id === state.inspectedKitId);
+        if (!kit) return;
+        const toggleEl = e.target.closest('[data-addon-toggle]');
+        const delEl = e.target.closest('[data-addon-delete]');
+        if (toggleEl) {
+            const addon = kit.addons.find(a => a.id === toggleEl.dataset.addonToggle);
+            if (addon) {
+                addon.acquired = !addon.acquired;
+                upsertKit(kit, false);
+                renderInspectAddons(kit);
+            }
+        } else if (delEl) {
+            kit.addons = kit.addons.filter(a => a.id !== delEl.dataset.addonDelete);
+            upsertKit(kit, false);
+            renderInspectAddons(kit);
+        }
+    });
+
+    // Lightbox close
+    document.getElementById('lightbox-close-btn').addEventListener('click', () => {
+        document.getElementById('photo-lightbox').classList.add('hidden');
+    });
+    document.getElementById('photo-lightbox').addEventListener('click', e => {
+        if (e.target.id === 'photo-lightbox') {
+            document.getElementById('photo-lightbox').classList.add('hidden');
+        }
+    });
+
+    window.addEventListener('resize', () => renderAnalyticsCharts());
+
+    renderAll();
+});

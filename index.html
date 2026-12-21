@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gunpla Hangar &amp; Collection Dashboard</title>
+    <link rel="icon" type="image/png" href="assets/profile_picture_t.png">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('gunpla-theme');
+                document.documentElement.dataset.theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
+            } catch (e) {
+                document.documentElement.dataset.theme = 'light';
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
+</head>
+<body>
+
+    <header>
+        <div class="header-content">
+            <div class="header-left">
+                <div class="logo-pic-wrapper" title="Gunpla Hangar">
+                    <img src="assets/profile_picture_t.png" alt="Profile" class="logo-pic">
+                </div>
+            </div>
+
+            <div class="nav-title">
+                <span class="nav-title-text desktop-title">Gunpla Hangar &amp; Build Telemetry</span>
+                <span class="nav-title-text mobile-title">Gunpla Hangar</span>
+            </div>
+
+            <div class="hotkeys-placeholder">
+                <button class="hotkey-btn" id="open-csv-modal-btn" type="button" title="CSV Import / Export">
+                    <span>CSV Data</span>
+                </button>
+                <button class="hotkey-btn theme-toggle-btn" id="theme-toggle-btn" type="button" title="Switch color theme" aria-label="Switch color theme">
+                    <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <span id="theme-toggle-label">Dark</span>
+                </button>
+                <button class="hotkey-btn hotkey-wishlist" id="add-wishlist-header-btn" type="button" title="Add Kit to Wishlist">
+                    <span>+ Add Wishlist</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="dashboard-container">
+        <!-- Top 5 KPI Cards -->
+        <section class="kpi-bar" id="kpi-bar">
+            <div class="kpi-card kpi-card-pipeline">
+                <div class="kpi-mini-grid">
+                    <div class="kpi-mini-item">
+                        <span class="kpi-mini-val status-completed" id="kpi-completed-count">0</span>
+                        <span class="kpi-mini-label">Done</span>
+                    </div>
+                    <div class="kpi-mini-item">
+                        <span class="kpi-mini-val status-wip" id="kpi-wip-count">0</span>
+                        <span class="kpi-mini-label">Active</span>
+                    </div>
+                    <div class="kpi-mini-item">
+                        <span class="kpi-mini-val status-backlog" id="kpi-backlog-count">0</span>
+                        <span class="kpi-mini-label">Backlog</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <span class="kpi-label">Kits Owned</span>
+                <span class="kpi-val" id="kpi-owned-total">0</span>
+                <span class="kpi-sub" id="kpi-owned-sub">0 in Wishlist</span>
+            </div>
+
+            <div class="kpi-card">
+                <span class="kpi-label">Total Spent (IDR)</span>
+                <span class="kpi-val" id="kpi-total-spent">Rp 0</span>
+                <span class="kpi-sub" id="kpi-avg-spent">Avg Rp 0 / kit</span>
+            </div>
+
+            <div class="kpi-card">
+                <span class="kpi-label">Completion Rate</span>
+                <span class="kpi-val" id="kpi-completion-rate">0%</span>
+                <div class="kpi-progress-track">
+                    <div class="kpi-progress-fill" id="kpi-completion-bar" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="kpi-card">
+                <span class="kpi-label">Total Backlog</span>
+                <span class="kpi-val" id="kpi-backlog-kpi">0</span>
+                <span class="kpi-sub" id="kpi-wishlist-count">0 in Wishlist</span>
+            </div>
+        </section>
+
+        <!-- View Tabs & Filter Toolbar -->
+        <section class="toolbar-row">
+            <div class="view-tabs" role="tablist">
+                <button class="view-tab active" data-view="all" id="tab-all" type="button">
+                    All Kits <span class="tab-badge" id="badge-all">0</span>
+                </button>
+                <button class="view-tab" data-view="owned" id="tab-owned" type="button">
+                    The Hangar <span class="tab-badge" id="badge-owned">0</span>
+                </button>
+                <button class="view-tab" data-view="wishlist" id="tab-wishlist" type="button">
+                    Wishlist Hunting <span class="tab-badge" id="badge-wishlist">0</span>
+                </button>
+                <button class="view-tab" data-view="analytics" id="tab-analytics" type="button">
+                    Analytics
+                </button>
+            </div>
+
+            <div class="filter-controls" id="filter-controls">
+                <input type="text" id="kit-search" class="search-input" placeholder="Search kit, series, #number..." autocomplete="off">
+
+                <select id="filter-grade" class="filter-select" aria-label="Filter by Grade">
+                    <option value="ALL">All Grades</option>
+                    <option value="EG">EG</option>
+                    <option value="HG">HG</option>
+                    <option value="RG">RG</option>
+                    <option value="MG">MG</option>
+                    <option value="MGSD">MGSD</option>
+                    <option value="PG">PG</option>
+                    <option value="FM">FM</option>
+                    <option value="RE/100">RE/100</option>
+                    <option value="SD">SD</option>
+                </select>
+
+                <select id="filter-series" class="filter-select" aria-label="Filter by Series">
+                    <option value="ALL">All Series</option>
+                </select>
+
+                <select id="filter-status" class="filter-select" aria-label="Filter by Status">
+                    <option value="ALL">All Statuses</option>
+                    <option value="Backlog">Backlog</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Snap-Built">Snap-Built</option>
+                    <option value="Detailed">Detailed</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Wishlist">Wishlist</option>
+                </select>
+
+                <select id="sort-by" class="filter-select" aria-label="Sort kits">
+                    <option value="newest">Newest Added</option>
+                    <option value="price-desc">Price: High to Low</option>
+                    <option value="price-asc">Price: Low to High</option>
+                    <option value="name-asc">Name: A to Z</option>
+                    <option value="status">Build Status</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- Hangar / Wishlist Card Grid -->
+        <section id="hangar-view" class="hangar-view">
+            <div class="hangar-grid" id="hangar-grid">
+                <!-- Rendered dynamically -->
+            </div>
+            <div class="empty-state hidden" id="empty-state">
+                <div class="empty-icon">📦</div>
+                <h3>No kits match your current filters</h3>
+                <p>Try clearing a filter or add a new Gunpla kit to your hangar.</p>
+                <button type="button" class="btn-secondary" id="empty-reset-btn">Clear Filters</button>
+            </div>
+        </section>
+
+        <!-- Analytics View (Dedicated Tab, No Bottom Drawer) -->
+        <section id="analytics-view" class="analytics-view hidden">
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <div class="chart-card-header">
+                        <span class="chart-title">Grade Distribution</span>
+                        <span class="chart-meta">Owned Kits</span>
+                    </div>
+                    <div class="chart-plot" id="chart-grade"></div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-card-header">
+                        <span class="chart-title">Series Breakdown</span>
+                        <span class="chart-meta">Owned Kits by Series</span>
+                    </div>
+                    <div class="chart-plot" id="chart-series"></div>
+                </div>
+                <div class="chart-card chart-card-wide">
+                    <div class="chart-card-header">
+                        <span class="chart-title">Monthly Hobby Spending</span>
+                        <span class="chart-meta">IDR by Purchase Month</span>
+                    </div>
+                    <div class="chart-plot" id="chart-spending"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Owned Kit Inspect Page -->
+        <section id="inspect-view" class="inspect-view hidden">
+            <div class="inspect-topbar">
+                <button type="button" class="btn-secondary" id="inspect-back-btn">&larr; Back to Collection</button>
+                <div class="inspect-topbar-actions">
+                    <select id="inspect-status-select" class="filter-select" aria-label="Update Build Status">
+                        <option value="Backlog">Backlog</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Snap-Built">Snap-Built</option>
+                        <option value="Detailed">Detailed</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                    <button type="button" class="btn-secondary" id="inspect-edit-btn">Edit Kit Info</button>
+                </div>
+            </div>
+
+            <div class="inspect-grid">
+                <!-- Left Column: Hero Card + Work Log + Notes + Parts Issues -->
+                <div class="inspect-col">
+                    <div class="inspect-card inspect-hero">
+                        <div class="inspect-hero-media" id="inspect-hero-media"></div>
+                        <div class="inspect-hero-info">
+                            <div class="inspect-badges-row" id="inspect-badges"></div>
+                            <h1 class="inspect-title" id="inspect-title">Kit Name</h1>
+                            <div class="inspect-subtitle" id="inspect-subtitle">Series &bull; Product #</div>
+                            <div class="inspect-meta-grid" id="inspect-meta"></div>
+                            <div class="inspect-flags-section">
+                                <span class="inspect-section-label">Work Log Flags</span>
+                                <div class="kit-flags-row" id="inspect-flags-row"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="inspect-card">
+                        <div class="inspect-card-header">
+                            <div>
+                                <h2 class="inspect-card-title">Damaged / Missing Parts &amp; Condition</h2>
+                                <span class="inspect-card-sub">Track broken pegs, missing polycaps, or loose joints</span>
+                            </div>
+                        </div>
+                        <form id="inspect-issue-form" class="inspect-inline-form">
+                            <input type="text" id="inspect-issue-text" placeholder="e.g. Left V-fin tip snapped / Missing PC-001 #4" required>
+                            <select id="inspect-issue-type" class="filter-select">
+                                <option value="Damaged">Damaged</option>
+                                <option value="Missing">Missing</option>
+                                <option value="Loose Joint">Loose Joint</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <button type="submit" class="btn-primary">Add</button>
+                        </form>
+                        <div id="inspect-issues-list" class="inspect-list"></div>
+                    </div>
+
+                    <div class="inspect-card">
+                        <div class="inspect-card-header">
+                            <div>
+                                <h2 class="inspect-card-title">Build Notes &amp; Lore</h2>
+                                <span class="inspect-card-sub">Paint recipes, transformation notes, or episode appearances</span>
+                            </div>
+                            <span id="inspect-notes-saved" class="inspect-saved-pill hidden">Saved</span>
+                        </div>
+                        <textarea id="inspect-notes-input" class="inspect-notes-textarea" rows="4" placeholder="Write detailed build notes..."></textarea>
+                        <div class="inspect-notes-actions">
+                            <button type="button" class="btn-primary" id="inspect-save-notes-btn">Save Notes</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: My Build Photos + Add-Ons & Weapons Wishlist -->
+                <div class="inspect-col">
+                    <div class="inspect-card">
+                        <div class="inspect-card-header">
+                            <div>
+                                <h2 class="inspect-card-title">My Build Photos</h2>
+                                <span class="inspect-card-sub" id="inspect-photos-count">0 photos uploaded</span>
+                            </div>
+                            <label class="btn-primary file-btn-label" for="inspect-photo-input">
+                                + Upload Photos
+                            </label>
+                            <input type="file" id="inspect-photo-input" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif" multiple hidden>
+                        </div>
+                        <div id="inspect-photos-grid" class="inspect-photos-grid"></div>
+                    </div>
+
+                    <div class="inspect-card">
+                        <div class="inspect-card-header">
+                            <div>
+                                <h2 class="inspect-card-title">Add-Ons &amp; Weapons Wishlist</h2>
+                                <span class="inspect-card-sub" id="inspect-addons-count">0 items</span>
+                            </div>
+                        </div>
+                        <form id="inspect-addon-form" class="inspect-inline-form">
+                            <input type="text" id="inspect-addon-name" placeholder="e.g. Action Base 5 / Water-slide Decals / Option Set" required>
+                            <select id="inspect-addon-category" class="filter-select">
+                                <option value="Weapon">Weapon</option>
+                                <option value="Option Parts">Option Parts</option>
+                                <option value="Decals">Decals</option>
+                                <option value="Action Base">Action Base</option>
+                                <option value="Effect Parts">Effect Parts</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <button type="submit" class="btn-primary">Add</button>
+                        </form>
+                        <div id="inspect-addons-list" class="inspect-list"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add / Edit Kit Modal -->
+    <div class="modal-backdrop hidden" id="kit-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="kit-modal-title">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-header">
+                <h2 id="kit-modal-title">Add Gunpla Kit</h2>
+                <button type="button" class="modal-close-btn" id="kit-modal-close" aria-label="Close">&times;</button>
+            </div>
+            <form id="kit-form" class="modal-body">
+                <input type="hidden" id="kit-id">
+
+                <div class="form-grid">
+                    <!-- Left Column -->
+                    <div class="form-col">
+                        <div class="form-section-title">Identity</div>
+
+                        <div class="form-group">
+                            <label for="kit-name">Kit Name *</label>
+                            <input type="text" id="kit-name" required placeholder="e.g. ORX-005 Gaplant TR-5 [Hrairoo]">
+                        </div>
+
+                        <div class="form-row-3">
+                            <div class="form-group">
+                                <label for="kit-grade">Grade *</label>
+                                <select id="kit-grade" required>
+                                    <option value="HG">HG</option>
+                                    <option value="RG">RG</option>
+                                    <option value="MG">MG</option>
+                                    <option value="MGSD">MGSD</option>
+                                    <option value="PG">PG</option>
+                                    <option value="EG">EG</option>
+                                    <option value="FM">FM</option>
+                                    <option value="RE/100">RE/100</option>
+                                    <option value="SD">SD</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="kit-scale">Scale</label>
+                                <select id="kit-scale">
+                                    <option value="1/144">1/144</option>
+                                    <option value="1/100">1/100</option>
+                                    <option value="1/60">1/60</option>
+                                    <option value="Non-Scale">Non-Scale</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="kit-number">Product #</label>
+                                <input type="text" id="kit-number" placeholder="#073">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="kit-series">Series / Timeline</label>
+                            <input type="text" id="kit-series" list="series-suggestions" placeholder="e.g. Advance of Zeta">
+                            <datalist id="series-suggestions">
+                                <option value="Advance of Zeta">
+                                <option value="Mobile Suit Gundam">
+                                <option value="Zeta Gundam">
+                                <option value="Char's Counterattack">
+                                <option value="Gundam Unicorn">
+                                <option value="Gundam Thunderbolt">
+                                <option value="Gundam The Origin">
+                                <option value="Gundam Wing">
+                                <option value="Gundam SEED">
+                                <option value="Gundam 00">
+                                <option value="Mobile Suit Gundam AGE">
+                                <option value="Iron-Blooded Orphans">
+                                <option value="The Witch from Mercury">
+                            </datalist>
+                        </div>
+
+                        <div class="form-section-title">Build Pipeline</div>
+                        <div class="form-group">
+                            <label for="kit-status">Status *</label>
+                            <select id="kit-status" required>
+                                <option value="Wishlist">Wishlist</option>
+                                <option value="Backlog">Backlog</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Snap-Built">Snap-Built</option>
+                                <option value="Detailed">Detailed</option>
+                                <option value="Completed">Completed</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Right Column -->
+                    <div class="form-col">
+                        <div class="form-section-title" id="sourcing-section-title">Cost &amp; Sourcing</div>
+                        <div class="form-row-2" id="owned-cost-row">
+                            <div class="form-group">
+                                <label for="kit-price">Price (IDR)</label>
+                                <input type="number" id="kit-price" min="0" step="1000" placeholder="380000">
+                            </div>
+                            <div class="form-group">
+                                <label for="kit-date">Purchase Date</label>
+                                <input type="date" id="kit-date">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="kit-store">Store / Source</label>
+                            <input type="text" id="kit-store" placeholder="e.g. Multi Toys Pluit">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="kit-image-file">Kit Picture (PNG, JPG, WEBP)</label>
+                            <input type="hidden" id="kit-image">
+                            <div class="image-upload-box">
+                                <img id="kit-image-preview" class="image-upload-preview hidden" alt="Kit preview">
+                                <div class="image-upload-meta">
+                                    <span id="kit-image-name" class="image-upload-filename">No picture selected</span>
+                                    <div class="image-upload-actions">
+                                        <label class="btn-secondary file-btn-label" for="kit-image-file">Choose Image</label>
+                                        <input type="file" id="kit-image-file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif,image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
+                                        <button type="button" id="kit-image-clear" class="btn-xs hidden">Clear</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="work-log-section">
+                            <div class="form-section-title">Work Log &amp; Detailing Flags</div>
+                            <div class="flags-checkbox-grid">
+                            <label class="flag-check">
+                                <input type="checkbox" id="flag-panel-lined">
+                                <span>Panel Lined</span>
+                            </label>
+                            <label class="flag-check">
+                                <input type="checkbox" id="flag-decals">
+                                <span>Decals Applied</span>
+                            </label>
+                            <label class="flag-check">
+                                <input type="checkbox" id="flag-top-coated">
+                                <span>Top Coated</span>
+                            </label>
+                            <label class="flag-check">
+                                <input type="checkbox" id="flag-custom-painted">
+                                <span>Custom Painted</span>
+                            </label>
+                            <label class="flag-check">
+                                <input type="checkbox" id="flag-action-base">
+                                <span>Action Base</span>
+                            </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="kit-notes">Build Notes &amp; Lore</label>
+                            <textarea id="kit-notes" rows="4" placeholder="Loose joints, transformation notes, anime episode appearances..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <div class="modal-footer-left">
+                        <button type="button" class="btn-danger hidden" id="kit-delete-btn">Delete Kit</button>
+                    </div>
+                    <div class="modal-footer-right">
+                        <button type="button" class="btn-secondary" id="kit-cancel-btn">Cancel</button>
+                        <button type="submit" class="btn-primary" id="kit-save-btn">Save Kit</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CSV Data & Backup Modal -->
+    <div class="modal-backdrop hidden" id="csv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="csv-modal-title">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-header">
+                <h2 id="csv-modal-title">Internal CSV Data &amp; Backup</h2>
+                <button type="button" class="modal-close-btn" id="csv-modal-close" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-hint">
+                    Your collection is loaded from <code>kits.csv</code> and saved automatically in browser storage. Export a fresh <code>kits.csv</code> anytime to back up or update the file in your project folder.
+                </p>
+
+                <div class="db-actions-row">
+                    <button type="button" class="btn-primary" id="export-csv-btn">Export kits.csv</button>
+                    <label class="btn-secondary file-btn-label">
+                        Import CSV
+                        <input type="file" id="import-csv-input" accept=".csv" hidden>
+                    </label>
+                    <button type="button" class="btn-secondary" id="reload-csv-btn">Reload kits.csv</button>
+                </div>
+
+                <div id="csv-feedback" class="sb-feedback hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Photo Lightbox Modal -->
+    <div class="modal-backdrop hidden" id="photo-lightbox" role="dialog" aria-modal="true" aria-label="Photo Preview">
+        <div class="lightbox-dialog">
+            <button type="button" class="lightbox-close-btn" id="lightbox-close-btn" aria-label="Close">&times;</button>
+            <img id="lightbox-img" src="" alt="Build photo">
+            <div id="lightbox-caption" class="lightbox-caption"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
