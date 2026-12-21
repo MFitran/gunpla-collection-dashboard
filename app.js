@@ -1457,6 +1457,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     window.addEventListener('resize', () => renderAnalyticsCharts());
+    window.addEventListener('orientationchange', () => setTimeout(renderAnalyticsCharts, 200));
 
     renderAll();
 });
