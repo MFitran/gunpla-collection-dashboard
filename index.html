@@ -15,7 +15,7 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261221">
+    <link rel="stylesheet" href="style.css?v=20261221b">
     <script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
 </head>
 <body class="read-only">
@@ -34,13 +34,13 @@
             </div>
 
             <div class="hotkeys-placeholder">
-                <button class="hotkey-btn owner-only" id="open-csv-modal-btn" type="button" title="CSV Import / Export">
+                <button class="hotkey-btn desktop-action owner-only" id="open-csv-modal-btn" type="button" title="CSV Import / Export">
                     <span>CSV Data</span>
                 </button>
-                <button class="hotkey-btn hotkey-primary owner-only" id="save-github-btn" type="button" title="Commit kits.csv to GitHub">
+                <button class="hotkey-btn hotkey-primary desktop-action owner-only" id="save-github-btn" type="button" title="Commit kits.csv to GitHub">
                     <span id="save-github-label">Save to GitHub</span>
                 </button>
-                <button class="hotkey-btn" id="owner-auth-btn" type="button" title="Owner Edit Access">
+                <button class="hotkey-btn desktop-action" id="owner-auth-btn" type="button" title="Owner Edit Access">
                     <span id="owner-auth-label">Owner</span>
                 </button>
                 <button class="hotkey-btn theme-toggle-btn" id="theme-toggle-btn" type="button" title="Switch color theme" aria-label="Switch color theme">
@@ -54,8 +54,29 @@
                     <span id="theme-toggle-label">Dark</span>
                 </button>
                 <button class="hotkey-btn hotkey-wishlist owner-only" id="add-wishlist-header-btn" type="button" title="Add Kit to Wishlist">
-                    <span>+ Add Wishlist</span>
+                    <span class="desktop-add-label">+ Add Wishlist</span>
+                    <span class="mobile-add-label">+ Wishlist</span>
                 </button>
+                <div class="mobile-menu-wrap">
+                    <button class="hotkey-btn mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false" title="Menu">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <line x1="4" y1="7" x2="20" y2="7"></line>
+                            <line x1="4" y1="12" x2="20" y2="12"></line>
+                            <line x1="4" y1="17" x2="20" y2="17"></line>
+                        </svg>
+                    </button>
+                    <div class="mobile-menu-popover hidden" id="mobile-menu-popover">
+                        <button type="button" class="mobile-menu-item" id="mobile-owner-btn">
+                            <span id="mobile-owner-label">Owner</span>
+                        </button>
+                        <button type="button" class="mobile-menu-item mobile-menu-primary owner-only" id="mobile-save-github-btn">
+                            <span id="mobile-save-github-label">Save to GitHub</span>
+                        </button>
+                        <button type="button" class="mobile-menu-item owner-only" id="mobile-csv-btn">
+                            <span>CSV Data</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </header>
@@ -63,6 +84,7 @@
     <main class="dashboard-container">
         <!-- Top 5 KPI Cards -->
         <section class="kpi-bar" id="kpi-bar">
+            <div class="kpi-track" id="kpi-track">
             <div class="kpi-card kpi-card-pipeline">
                 <div class="kpi-mini-grid">
                     <div class="kpi-mini-item">
@@ -109,6 +131,7 @@
                 <div class="kpi-pickup-thumb hidden" id="kpi-pickup-thumb">
                     <img id="kpi-pickup-img" src="" alt="Latest pickup cover">
                 </div>
+            </div>
             </div>
         </section>
 
@@ -567,7 +590,7 @@
         </div>
     </div>
 
-    <script src="auth-config.js?v=20261221"></script>
-    <script src="app.js?v=20261221"></script>
+    <script src="auth-config.js?v=20261221b"></script>
+    <script src="app.js?v=20261221b"></script>
 </body>
 </html>

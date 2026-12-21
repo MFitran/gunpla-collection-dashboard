@@ -297,6 +297,59 @@ header {
 [data-theme="dark"] .theme-toggle-btn .theme-icon-sun { display: inline-block; }
 [data-theme="dark"] .theme-toggle-btn .theme-icon-moon { display: none; }
 
+.mobile-add-label,
+.mobile-menu-wrap {
+    display: none;
+}
+
+.mobile-menu-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 170px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: var(--shadow-lg);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 1500;
+}
+
+.mobile-menu-item {
+    width: 100%;
+    text-align: left;
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+}
+
+.mobile-menu-item.mobile-menu-primary {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #FFFFFF;
+}
+
+.mobile-menu-item.has-unsaved {
+    background: var(--accent-amber);
+    border-color: var(--accent-amber);
+    color: #FFFFFF;
+}
+
+.mobile-menu-item.owner-unlocked {
+    background: var(--status-completed-soft);
+    border-color: rgba(5, 150, 105, 0.35);
+    color: var(--status-completed);
+}
+
 /* --- MAIN DASHBOARD CONTAINER --- */
 .dashboard-container {
     width: 100%;
@@ -314,6 +367,14 @@ header {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
+}
+
+.kpi-track {
+    display: contents;
+}
+
+.kpi-card.kpi-card-clone {
+    display: none;
 }
 
 .kpi-card {
@@ -1584,14 +1645,14 @@ header {
 /* --- PORTRAIT MODE (3:2 ASPECT RATIO AND BELOW) --- */
 @media (max-aspect-ratio: 3/2) {
     header {
-        height: auto;
+        height: 44px;
         min-height: 44px;
     }
 
     .header-content {
-        flex-wrap: wrap;
-        padding: 6px 12px;
-        gap: 6px 8px;
+        flex-wrap: nowrap;
+        padding: 0 12px;
+        gap: 8px;
     }
 
     .logo-pic-wrapper {
@@ -1599,52 +1660,85 @@ header {
         height: 24px;
     }
 
-    .desktop-title {
-        display: none;
+    .desktop-title,
+    .desktop-action,
+    .desktop-add-label,
+    #theme-toggle-label {
+        display: none !important;
     }
 
-    .mobile-title {
+    .mobile-title,
+    .mobile-add-label {
         display: inline;
+    }
+
+    .mobile-menu-wrap {
+        display: block;
+        position: relative;
     }
 
     .nav-title {
         position: static;
         transform: none;
         margin-right: auto;
-        margin-left: 4px;
+        margin-left: 2px;
         font-size: 12.5px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .hotkeys-placeholder {
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         justify-content: flex-end;
-        gap: 5px;
+        gap: 6px;
+        flex-shrink: 0;
     }
 
     .hotkey-btn {
         min-height: 30px;
-        padding: 4px 9px;
+        padding: 4px 8px;
         font-size: 10.5px;
+        white-space: nowrap;
     }
 
     .dashboard-container {
-        padding: 10px 12px 24px;
-        gap: 10px;
+        padding: 8px 12px 24px;
+        gap: 9px;
     }
 
-    /* Compact Portrait KPI Grid: Pipeline spans top row, 4 KPIs in 2x2 below */
+    /* Single-Row Auto-Scrolling + Swipeable Portrait KPI Strip */
     .kpi-bar {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
+        display: block;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        border-radius: 7px;
+        -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
     }
 
-    .kpi-card-pipeline {
-        grid-column: 1 / -1;
-        padding: 5px 10px;
+    .kpi-bar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .kpi-track {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 7px;
+        width: max-content;
     }
 
     .kpi-card {
-        padding: 6px 10px;
+        flex: 0 0 auto;
+        width: 176px;
+        padding: 5px 10px;
+    }
+
+    .kpi-card.kpi-card-clone {
+        display: flex;
     }
 
     /* Tabs & Filters */

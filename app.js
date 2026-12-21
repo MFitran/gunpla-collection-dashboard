@@ -437,6 +437,82 @@ function renderKPIs() {
             pickupThumb.classList.add('hidden');
         }
     }
+
+    syncKpiClones();
+}
+
+function syncKpiClones() {
+    const track = document.getElementById('kpi-track');
+    if (!track) return;
+    track.querySelectorAll('.kpi-card-clone').forEach(el => el.remove());
+
+    const originals = Array.from(track.querySelectorAll('.kpi-card'));
+    originals.forEach(card => {
+        const clone = card.cloneNode(true);
+        clone.classList.add('kpi-card-clone');
+        clone.removeAttribute('id');
+        clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+        track.appendChild(clone);
+    });
+}
+
+function initKpiAutoScroll() {
+    const kpiBar = document.getElementById('kpi-bar');
+    const track = document.getElementById('kpi-track');
+    if (!kpiBar || !track) return;
+
+    const portraitMq = window.matchMedia('(max-aspect-ratio: 3/2)');
+    let isInteracting = false;
+    let resumeTimer = null;
+    let carry = 0;
+
+    const pauseAuto = () => {
+        isInteracting = true;
+        clearTimeout(resumeTimer);
+    };
+    const scheduleResume = () => {
+        clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(() => {
+            isInteracting = false;
+        }, 1400);
+    };
+
+    kpiBar.addEventListener('pointerdown', pauseAuto);
+    kpiBar.addEventListener('touchstart', pauseAuto, { passive: true });
+    kpiBar.addEventListener('mouseenter', pauseAuto);
+    kpiBar.addEventListener('pointerup', scheduleResume);
+    kpiBar.addEventListener('touchend', scheduleResume, { passive: true });
+    kpiBar.addEventListener('mouseleave', scheduleResume);
+
+    kpiBar.addEventListener('click', e => {
+        const pickup = e.target.closest('.kpi-card-pickup');
+        if (pickup && pickup.dataset.kitId) {
+            openInspectView(pickup.dataset.kitId);
+        }
+    });
+
+    let lastTime = performance.now();
+    const step = now => {
+        const dt = Math.min(now - lastTime, 50);
+        lastTime = now;
+
+        if (portraitMq.matches && !isInteracting && !kpiBar.classList.contains('hidden')) {
+            const halfWidth = track.scrollWidth / 2;
+            if (halfWidth > kpiBar.clientWidth) {
+                carry += (dt * 0.032); // ~32px/sec static right-to-left scroll
+                if (carry >= 1) {
+                    const px = Math.floor(carry);
+                    carry -= px;
+                    kpiBar.scrollLeft += px;
+                    if (kpiBar.scrollLeft >= halfWidth) {
+                        kpiBar.scrollLeft -= halfWidth;
+                    }
+                }
+            }
+        }
+        requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
 }
 
 function renderTabBadges() {
@@ -833,6 +909,12 @@ function applyOwnerMode() {
         btn.classList.toggle('owner-unlocked', state.isOwner);
         label.textContent = state.isOwner ? 'Owner ✓' : 'Owner';
     }
+    const mobileBtn = document.getElementById('mobile-owner-btn');
+    const mobileLabel = document.getElementById('mobile-owner-label');
+    if (mobileBtn && mobileLabel) {
+        mobileBtn.classList.toggle('owner-unlocked', state.isOwner);
+        mobileLabel.textContent = state.isOwner ? 'Owner ✓' : 'Owner';
+    }
 }
 
 function initOwnerAuth() {
@@ -849,9 +931,17 @@ function initOwnerAuth() {
 function updateGithubSaveButton() {
     const btn = document.getElementById('save-github-btn');
     const label = document.getElementById('save-github-label');
-    if (!btn || !label) return;
-    btn.classList.toggle('has-unsaved', state.hasUnsavedChanges);
-    label.textContent = state.hasUnsavedChanges ? 'Save to GitHub *' : 'Save to GitHub';
+    const text = state.hasUnsavedChanges ? 'Save to GitHub *' : 'Save to GitHub';
+    if (btn && label) {
+        btn.classList.toggle('has-unsaved', state.hasUnsavedChanges);
+        label.textContent = text;
+    }
+    const mBtn = document.getElementById('mobile-save-github-btn');
+    const mLabel = document.getElementById('mobile-save-github-label');
+    if (mBtn && mLabel) {
+        mBtn.classList.toggle('has-unsaved', state.hasUnsavedChanges);
+        mLabel.textContent = text;
+    }
 }
 
 function utf8ToBase64(str) {
@@ -1072,12 +1162,39 @@ document.addEventListener('DOMContentLoaded', async () => {
         setModalImagePreview('');
     });
 
-    // Latest Pickup KPI click -> Inspect
-    const pickupCardEl = document.getElementById('kpi-pickup-card');
-    if (pickupCardEl) {
-        pickupCardEl.addEventListener('click', e => {
-            const kitId = e.currentTarget.dataset.kitId;
-            if (kitId) openInspectView(kitId);
+    // Portrait KPI Auto-Scroll (right-to-left + manual swipe)
+    initKpiAutoScroll();
+
+    // Mobile Header Menu Popover
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenuPopover = document.getElementById('mobile-menu-popover');
+    const closeMobileMenu = () => {
+        if (mobileMenuPopover) mobileMenuPopover.classList.add('hidden');
+        if (mobileMenuBtn) mobileMenuBtn.setAttribute('aria-expanded', 'false');
+    };
+    if (mobileMenuBtn && mobileMenuPopover) {
+        mobileMenuBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            const isHidden = mobileMenuPopover.classList.toggle('hidden');
+            mobileMenuBtn.setAttribute('aria-expanded', String(!isHidden));
+        });
+        document.addEventListener('click', e => {
+            if (!mobileMenuPopover.contains(e.target) && e.target !== mobileMenuBtn) {
+                closeMobileMenu();
+            }
+        });
+        document.getElementById('mobile-owner-btn').addEventListener('click', () => {
+            closeMobileMenu();
+            openAuthModal();
+        });
+        document.getElementById('mobile-save-github-btn').addEventListener('click', () => {
+            closeMobileMenu();
+            saveToGitHub();
+        });
+        document.getElementById('mobile-csv-btn').addEventListener('click', () => {
+            closeMobileMenu();
+            document.getElementById('csv-feedback').classList.add('hidden');
+            document.getElementById('csv-modal-backdrop').classList.remove('hidden');
         });
     }
 
