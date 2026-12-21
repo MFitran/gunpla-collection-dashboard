@@ -2,6 +2,7 @@
 
 const STORAGE_KEYS = {
     KITS: 'gunpla-hangar-kits-v3',
+    CSV_SOURCE: 'gunpla-hangar-csv-source-v3',
     THEME: 'gunpla-theme',
     OWNER_AUTH: 'gunpla-owner-auth-hash'
 };
@@ -202,33 +203,49 @@ function saveLocalKits() {
     }
 }
 
-async function fetchInternalCSV() {
+async function fetchInternalCSVWithSource() {
     try {
         const res = await fetch('kits.csv', { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const text = await res.text();
         const parsed = parseCSV(text);
-        if (parsed.length) return parsed;
+        if (parsed.length) return { kits: parsed, rawText: text };
     } catch (e) {
         // Fallback when opened directly via file:// or kits.csv missing
     }
-    return parseCSV(FALLBACK_CSV);
+    return { kits: parseCSV(FALLBACK_CSV), rawText: FALLBACK_CSV };
+}
+
+async function fetchInternalCSV() {
+    const { kits } = await fetchInternalCSVWithSource();
+    return kits;
 }
 
 async function initKits() {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEYS.KITS);
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length) {
-                state.kits = parsed;
-                return;
+    const { kits: freshKits, rawText } = await fetchInternalCSVWithSource();
+
+    if (state.isOwner) {
+        try {
+            const savedSource = localStorage.getItem(STORAGE_KEYS.CSV_SOURCE);
+            const raw = localStorage.getItem(STORAGE_KEYS.KITS);
+            if (savedSource === rawText && raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length) {
+                    state.kits = parsed;
+                    return;
+                }
             }
+        } catch (e) {
+            // Ignore parse error and fall back to fresh CSV
         }
-    } catch (e) {
-        // Ignore parse error and load CSV
     }
-    state.kits = await fetchInternalCSV();
+
+    state.kits = freshKits;
+    try {
+        localStorage.setItem(STORAGE_KEYS.CSV_SOURCE, rawText);
+    } catch (e) {
+        // Ignore quota errors
+    }
     saveLocalKits();
 }
 
@@ -891,6 +908,7 @@ function showCsvFeedback(msg, isError = false) {
 
 // --- INITIALIZATION & EVENT BINDING ---
 document.addEventListener('DOMContentLoaded', async () => {
+    initOwnerAuth();
     await initKits();
 
     const currentTheme = document.documentElement.dataset.theme || 'light';
@@ -1285,7 +1303,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
 
     // Owner Auth Modal
-    initOwnerAuth();
     const authBackdrop = document.getElementById('auth-modal-backdrop');
     document.getElementById('owner-auth-btn').addEventListener('click', openAuthModal);
     document.getElementById('auth-modal-close').addEventListener('click', () => authBackdrop.classList.add('hidden'));
