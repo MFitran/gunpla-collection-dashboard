@@ -15,7 +15,7 @@
             }
         })();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261221c">
+    <link rel="stylesheet" href="style.css?v=20261226b">
     <script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
 </head>
 <body class="read-only">
@@ -170,6 +170,10 @@
 
                 <select id="filter-series" class="filter-select" aria-label="Filter by Series">
                     <option value="ALL">All Series</option>
+                </select>
+
+                <select id="filter-category" class="filter-select" aria-label="Filter by Category">
+                    <option value="ALL">All Categories</option>
                 </select>
 
                 <select id="filter-status" class="filter-select" aria-label="Filter by Status">
@@ -342,6 +346,25 @@
         </section>
     </main>
 
+    <!-- Portrait-only Collapsible Category Side Tab -->
+    <div class="category-side-backdrop hidden" id="category-side-backdrop"></div>
+    <aside class="category-side-drawer hidden" id="category-side-drawer" aria-label="Jump to category" aria-expanded="false">
+        <button type="button" class="category-side-handle" id="category-side-handle" aria-label="Toggle category navigation" aria-controls="category-side-panel">
+            <svg class="category-handle-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <span class="category-handle-text">Groups</span>
+        </button>
+        <div class="category-side-panel" id="category-side-panel">
+            <div class="category-side-header">
+                <span class="category-side-title">Categories</span>
+                <button type="button" class="category-side-close" id="category-side-close" aria-label="Close category navigation">&times;</button>
+            </div>
+            <nav class="category-side-list" id="category-side-list"></nav>
+            <button type="button" class="category-side-top-btn" id="category-side-top-btn">&uarr; Back to Top</button>
+        </div>
+    </aside>
+
     <!-- Add / Edit Kit Modal -->
     <div class="modal-backdrop hidden" id="kit-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="kit-modal-title">
         <div class="modal-dialog modal-lg">
@@ -410,6 +433,17 @@
                                 <option value="Mobile Suit Gundam AGE">
                                 <option value="Iron-Blooded Orphans">
                                 <option value="The Witch from Mercury">
+                            </datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="kit-category">Category / Group</label>
+                            <input type="text" id="kit-category" list="category-suggestions" placeholder="e.g. Main Protagonist Gundam">
+                            <datalist id="category-suggestions">
+                                <option value="Main Protagonist Gundam">
+                                <option value="Final Protagonist Gundam">
+                                <option value="Main Villain Gundam">
+                                <option value="Side Gundam">
                             </datalist>
                         </div>
 
@@ -591,6 +625,6 @@
     </div>
 
     <script src="auth-config.js?v=20261221b"></script>
-    <script src="app.js?v=20261221b"></script>
+    <script src="app.js?v=20261226b"></script>
 </body>
 </html>

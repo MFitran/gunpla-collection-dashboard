@@ -17,31 +17,38 @@ const GITHUB_CONFIG = {
 
 const CSV_HEADERS = [
     'id', 'name', 'grade', 'scale', 'series', 'product_number',
-    'status', 'priority', 'panel_lined', 'decals_applied',
+    'category', 'status', 'priority', 'panel_lined', 'decals_applied',
     'top_coated', 'custom_painted', 'action_base_attached',
     'price_idr', 'store_name', 'purchase_date', 'image_url', 'notes',
     'photos_json', 'issues_json', 'addons_json'
+];
+
+const DEFAULT_CATEGORIES = [
+    'Main Protagonist Gundam',
+    'Final Protagonist Gundam',
+    'Main Villain Gundam',
+    'Side Gundam'
 ];
 
 const BOOLEAN_FIELDS = new Set([
     'panel_lined', 'decals_applied', 'top_coated', 'custom_painted', 'action_base_attached'
 ]);
 
-const FALLBACK_CSV = `id,name,grade,scale,series,product_number,status,priority,panel_lined,decals_applied,top_coated,custom_painted,action_base_attached,price_idr,store_name,purchase_date,image_url,notes
-kit-1,"ORX-005 Gaplant TR-5 [Hrairoo]",HG,1/144,Advance of Zeta,#073,Completed,Medium,true,true,true,false,true,420000,HobbyLink Jakarta,2026-08-14,,"Parts-forming MA transformation, super imposing silhouette on Action Base 5. Tight shoulder binders."
-kit-2,RX-93ff Nu Gundam,RG,1/144,Char's Counterattack,#SP,Detailed,High,true,true,false,false,true,890000,Multi Toys Senayan,2026-09-02,,"Long Range Fin Funnel is rock solid. Water-slide decals applied, waiting for matte top coat."
-kit-3,XXXG-00W0 Wing Gundam Zero EW Ver.Ka,MG,1/100,Gundam Wing,#215,In Progress,High,true,false,false,false,false,980000,Tokopedia - GunplaID,2026-10-18,,"Torso and twin buster rifle snapped. Need to panel line the individual wing feathers."
-kit-4,ZGMF-X10A Freedom Gundam,MGSD,Non-Scale,Gundam SEED,#001,Snap-Built,Medium,false,false,false,false,false,650000,Gundam Base Pop-Up,2026-11-05,,"Crazy inner frame detail for an SD kit. Silver metallic parts look great out of the box."
-kit-5,"MS-06S Char's Zaku II (The Origin)",HG,1/144,Gundam The Origin,#001,Backlog,Medium,false,false,false,false,false,340000,Shopee - MechaVault,2026-11-22,,"Picked up for weekend build. Anti-ship rifle looks massive."
-kit-6,HGCE ZGMF-X56S/α Force Impulse Gundam,HG,1/144,Gundam SEED Destiny,#198,Backlog,Medium,false,false,false,false,false,380000,Multi Toys Pluit,2026-12-12,assets/HGCE-Force-Impulse-Gundam-boxart.webp,"Purchased 12/12 at Multi Toys Pluit."
-kit-7,HGCE ZGMF-X666S Legend Gundam,HG,1/144,Gundam SEED Destiny,,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGCE-Legend-Gundam-box.webp,
-kit-8,HGAC XXXG-00W0 Wing Gundam Zero,HG,1/144,Gundam Wing,#174,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGAC-Wing-Gundam-Zero-box.webp,
-kit-9,HGGS GAT-X105E Strike Noir Gundam,HG,1/144,Gundam SEED Stargazer,#042,Wishlist,Medium,false,false,false,false,false,0,,,assets/HG-Strike-Noir-Gundam-boxart.webp,
-kit-10,HGUC MSZ-006 Zeta Gundam (2017),HG,1/144,Zeta Gundam,#203,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGUC-Z-Gundam-29-box.webp,
-kit-11,HGTWFM XVX-016RN Gundam Aerial Rebuild,HG,1/144,The Witch from Mercury,#019,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGTWFM-Gundam-Aerial-Rebuild-box.webp,
-kit-12,HGTWFM X-EX01 Gundam Calibarn,HG,1/144,The Witch from Mercury,#026,Wishlist,High,false,false,false,false,false,0,,,assets/HGTWFM-Gundam-Calibarn-box.webp,
-kit-13,HGAW GX-9901-DX Gundam Double X,HG,1/144,After War Gundam X,#163,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGAW-Gundam-Double-X-box.webp,
-kit-14,RG XXXG-00W0 Wing Gundam Zero EW,RG,1/144,Gundam Wing: Endless Waltz,#017,Wishlist,High,false,false,false,false,false,0,,,assets/RG_Wing_Gundam_Zero_boxart.webp,`;
+const FALLBACK_CSV = `id,name,grade,scale,series,product_number,category,status,priority,panel_lined,decals_applied,top_coated,custom_painted,action_base_attached,price_idr,store_name,purchase_date,image_url,notes
+kit-1,"ORX-005 Gaplant TR-5 [Hrairoo]",HG,1/144,Advance of Zeta,#073,,Completed,Medium,true,true,true,false,true,420000,HobbyLink Jakarta,2026-08-14,,"Parts-forming MA transformation, super imposing silhouette on Action Base 5. Tight shoulder binders."
+kit-2,RX-93ff Nu Gundam,RG,1/144,Char's Counterattack,#SP,,Detailed,High,true,true,false,false,true,890000,Multi Toys Senayan,2026-09-02,,"Long Range Fin Funnel is rock solid. Water-slide decals applied, waiting for matte top coat."
+kit-3,XXXG-00W0 Wing Gundam Zero EW Ver.Ka,MG,1/100,Gundam Wing,#215,Final Protagonist Gundam,In Progress,High,true,false,false,false,false,980000,Tokopedia - GunplaID,2026-10-18,,"Torso and twin buster rifle snapped. Need to panel line the individual wing feathers."
+kit-4,ZGMF-X10A Freedom Gundam,MGSD,Non-Scale,Gundam SEED,#001,Main Protagonist Gundam,Snap-Built,Medium,false,false,false,false,false,650000,Gundam Base Pop-Up,2026-11-05,,"Crazy inner frame detail for an SD kit. Silver metallic parts look great out of the box."
+kit-5,"MS-06S Char's Zaku II (The Origin)",HG,1/144,Gundam The Origin,#001,,Backlog,Medium,false,false,false,false,false,340000,Shopee - MechaVault,2026-11-22,,"Picked up for weekend build. Anti-ship rifle looks massive."
+kit-6,HGCE ZGMF-X56S/α Force Impulse Gundam,HG,1/144,Gundam SEED Destiny,#198,Main Protagonist Gundam,Backlog,Medium,false,false,false,false,false,380000,Multi Toys Pluit,2026-12-12,assets/HGCE-Force-Impulse-Gundam-boxart.webp,"Purchased 12/12 at Multi Toys Pluit."
+kit-7,HGCE ZGMF-X666S Legend Gundam,HG,1/144,Gundam SEED Destiny,,Side Gundam,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGCE-Legend-Gundam-box.webp,
+kit-8,HGAC XXXG-00W0 Wing Gundam Zero,HG,1/144,Gundam Wing,#174,Main Protagonist Gundam,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGAC-Wing-Gundam-Zero-box.webp,
+kit-9,HGGS GAT-X105E Strike Noir Gundam,HG,1/144,Gundam SEED Stargazer,#042,Side Gundam,Wishlist,Medium,false,false,false,false,false,0,,,assets/HG-Strike-Noir-Gundam-boxart.webp,
+kit-10,HGUC MSZ-006 Zeta Gundam (2017),HG,1/144,Zeta Gundam,#203,Main Protagonist Gundam,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGUC-Z-Gundam-29-box.webp,
+kit-11,HGTWFM XVX-016RN Gundam Aerial Rebuild,HG,1/144,The Witch from Mercury,#019,Main Protagonist Gundam,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGTWFM-Gundam-Aerial-Rebuild-box.webp,
+kit-12,HGTWFM X-EX01 Gundam Calibarn,HG,1/144,The Witch from Mercury,#026,Final Protagonist Gundam,Wishlist,High,false,false,false,false,false,0,,,assets/HGTWFM-Gundam-Calibarn-box.webp,
+kit-13,HGAW GX-9901-DX Gundam Double X,HG,1/144,After War Gundam X,#163,Final Protagonist Gundam,Wishlist,Medium,false,false,false,false,false,0,,,assets/HGAW-Gundam-Double-X-box.webp,
+kit-14,RG XXXG-00W0 Wing Gundam Zero EW,RG,1/144,Gundam Wing: Endless Waltz,#017,Final Protagonist Gundam,Wishlist,High,false,false,false,false,false,0,,,assets/RG_Wing_Gundam_Zero_boxart.webp,`;
 
 const STATUS_ORDER = {
     'In Progress': 1,
@@ -68,6 +75,7 @@ const state = {
     hasUnsavedChanges: false,
     gradeFilter: 'ALL',
     seriesFilter: 'ALL',
+    categoryFilter: 'ALL',
     statusFilter: 'ALL',
     sortBy: 'newest',
     searchQuery: ''
@@ -293,6 +301,14 @@ function getFilteredKits() {
 
         if (state.gradeFilter !== 'ALL' && kit.grade !== state.gradeFilter) return false;
         if (state.seriesFilter !== 'ALL' && kit.series !== state.seriesFilter) return false;
+        if (state.categoryFilter !== 'ALL') {
+            const kitCat = kit.category || '';
+            if (state.categoryFilter === 'UNCATEGORIZED') {
+                if (kitCat) return false;
+            } else if (kitCat !== state.categoryFilter) {
+                return false;
+            }
+        }
         if (state.statusFilter !== 'ALL' && kit.status !== state.statusFilter) return false;
 
         if (q) {
@@ -300,6 +316,7 @@ function getFilteredKits() {
                 kit.name,
                 kit.grade,
                 kit.series,
+                kit.category,
                 kit.product_number,
                 kit.store_name,
                 kit.notes
@@ -331,6 +348,7 @@ function getFilteredKits() {
 // --- RENDERING ---
 function renderAll() {
     populateSeriesDropdown();
+    populateCategoryDropdown();
     renderKPIs();
     renderTabBadges();
     renderActiveView();
@@ -351,8 +369,12 @@ function renderActiveView() {
     document.getElementById('filter-controls').classList.toggle('hidden', isInspecting || isAnalytics);
 
     if (isInspecting) {
+        closeCategorySideDrawer();
+        updateCategorySideTab([]);
         renderInspectView();
     } else if (isAnalytics) {
+        closeCategorySideDrawer();
+        updateCategorySideTab([]);
         renderAnalyticsCharts();
     } else {
         renderHangarGrid();
@@ -375,6 +397,50 @@ function populateSeriesDropdown() {
 
     select.value = seriesSet.has(prev) ? prev : 'ALL';
     state.seriesFilter = select.value;
+}
+
+function getOrderedCategories(extraSet = new Set()) {
+    const ordered = [...DEFAULT_CATEGORIES];
+    const extra = Array.from(extraSet)
+        .filter(c => c && !DEFAULT_CATEGORIES.includes(c))
+        .sort((a, b) => a.localeCompare(b));
+    return ordered.concat(extra);
+}
+
+function populateCategoryDropdown() {
+    const select = document.getElementById('filter-category');
+    if (!select) return;
+    const prev = state.categoryFilter;
+    const visible = getVisibleKits();
+    const catSet = new Set(visible.map(k => (k.category || '').trim()).filter(Boolean));
+    const hasUncategorized = visible.some(k => !(k.category || '').trim());
+    const ordered = getOrderedCategories(catSet);
+
+    select.innerHTML = '<option value="ALL">All Categories</option>';
+    ordered.forEach(c => {
+        if (!catSet.has(c) && !DEFAULT_CATEGORIES.includes(c)) return;
+        const opt = document.createElement('option');
+        opt.value = c;
+        opt.textContent = c;
+        select.appendChild(opt);
+    });
+    if (hasUncategorized) {
+        const opt = document.createElement('option');
+        opt.value = 'UNCATEGORIZED';
+        opt.textContent = 'Uncategorized';
+        select.appendChild(opt);
+    }
+
+    const validValues = new Set(Array.from(select.options).map(o => o.value));
+    select.value = validValues.has(prev) ? prev : 'ALL';
+    state.categoryFilter = select.value;
+
+    const datalist = document.getElementById('category-suggestions');
+    if (datalist) {
+        datalist.innerHTML = ordered
+            .map(c => `<option value="${escapeHtml(c)}">`)
+            .join('');
+    }
 }
 
 function setText(id, val) {
@@ -524,6 +590,80 @@ function renderTabBadges() {
     document.getElementById('badge-all').textContent = visible.length;
 }
 
+function renderKitCard(kit) {
+    const sClass = statusClass(kit.status);
+
+    const mediaHtml = kit.image_url
+        ? `<img src="${escapeHtml(kit.image_url)}" alt="${escapeHtml(kit.name)}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+           <div class="kit-placeholder-art" style="display:none;">
+               <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
+               <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
+           </div>`
+        : `<div class="kit-placeholder-art">
+               <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
+               <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
+           </div>`;
+
+    const isWishlist = kit.status === 'Wishlist';
+    const flagsHtml = isWishlist
+        ? ''
+        : `<div class="kit-flags-row">${WORK_FLAGS.map(f => {
+            const active = Boolean(kit[f.key]);
+            return `<button type="button" class="flag-toggle-btn ${active ? 'active' : ''}" data-action="toggle-flag" data-kit-id="${escapeHtml(kit.id)}" data-flag="${f.key}" title="${f.label}">${f.short}</button>`;
+        }).join('')}</div>`;
+
+    const acquireBtn = isWishlist
+        ? `<button type="button" class="btn-xs btn-xs-accent owner-only" data-action="acquire-kit" data-kit-id="${escapeHtml(kit.id)}" title="Mark as purchased and move to Backlog">Acquire</button>`
+        : '';
+
+    const footerPriceHtml = isWishlist
+        ? `<div class="kit-price-block">
+               <span class="kit-price">Hunting List</span>
+               <span class="kit-store">${escapeHtml(kit.store_name || 'Target: Any Hobby Shop')}</span>
+           </div>`
+        : `<div class="kit-price-block">
+               <span class="kit-price">${formatIDR(kit.price_idr)}</span>
+               <span class="kit-store">${escapeHtml(kit.store_name || 'No store')} ${kit.purchase_date ? '&bull; ' + escapeHtml(kit.purchase_date) : ''}</span>
+           </div>`;
+
+    const primaryClickAction = isWishlist ? 'edit-kit' : 'inspect-kit';
+    const inspectBtn = isWishlist
+        ? ''
+        : `<button type="button" class="btn-xs btn-xs-accent" data-action="inspect-kit" data-kit-id="${escapeHtml(kit.id)}">Inspect</button>`;
+
+    return `
+        <article class="kit-card" data-kit-id="${escapeHtml(kit.id)}">
+            <div class="kit-card-media" data-action="${primaryClickAction}" data-kit-id="${escapeHtml(kit.id)}">
+                ${mediaHtml}
+                <div class="kit-media-badges-top">
+                    <span class="grade-badge">${escapeHtml(kit.grade)} ${escapeHtml(kit.scale)}</span>
+                    <span class="status-pill ${sClass}">${escapeHtml(kit.status)}</span>
+                </div>
+            </div>
+
+            <div class="kit-card-body">
+                <div class="kit-card-header" data-action="${primaryClickAction}" data-kit-id="${escapeHtml(kit.id)}">
+                    <h3 class="kit-card-title">${escapeHtml(kit.name)}</h3>
+                    <div class="kit-card-series">${escapeHtml(kit.series || 'Universal Century')} ${kit.product_number ? '&bull; ' + escapeHtml(kit.product_number) : ''}</div>
+                </div>
+
+                ${kit.notes ? `<p class="kit-notes-preview">${escapeHtml(kit.notes)}</p>` : ''}
+
+                ${flagsHtml}
+            </div>
+
+            <div class="kit-card-footer">
+                ${footerPriceHtml}
+                <div class="kit-card-actions">
+                    ${acquireBtn}
+                    ${inspectBtn}
+                    <button type="button" class="btn-xs owner-only" data-action="edit-kit" data-kit-id="${escapeHtml(kit.id)}">Edit</button>
+                </div>
+            </div>
+        </article>
+    `;
+}
+
 function renderHangarGrid() {
     const grid = document.getElementById('hangar-grid');
     const emptyState = document.getElementById('empty-state');
@@ -532,84 +672,85 @@ function renderHangarGrid() {
     if (!kits.length) {
         grid.innerHTML = '';
         emptyState.classList.remove('hidden');
+        updateCategorySideTab([]);
         return;
     }
 
     emptyState.classList.add('hidden');
 
-    grid.innerHTML = kits.map(kit => {
-        const sClass = statusClass(kit.status);
+    const grouped = new Map();
+    const extraCats = new Set();
+    kits.forEach(kit => {
+        const cat = (kit.category || '').trim();
+        const key = cat || 'Uncategorized';
+        if (cat && !DEFAULT_CATEGORIES.includes(cat)) extraCats.add(cat);
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(kit);
+    });
 
-        const mediaHtml = kit.image_url
-            ? `<img src="${escapeHtml(kit.image_url)}" alt="${escapeHtml(kit.name)}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-               <div class="kit-placeholder-art" style="display:none;">
-                   <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
-                   <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
-               </div>`
-            : `<div class="kit-placeholder-art">
-                   <span class="kit-placeholder-grade">${escapeHtml(kit.grade)}</span>
-                   <span class="kit-placeholder-scale">${escapeHtml(kit.scale)} ${escapeHtml(kit.product_number)}</span>
-               </div>`;
+    const orderedKeys = getOrderedCategories(extraCats).filter(k => grouped.has(k));
+    if (grouped.has('Uncategorized')) orderedKeys.push('Uncategorized');
 
-        const isWishlist = kit.status === 'Wishlist';
-        const flagsHtml = isWishlist
-            ? ''
-            : `<div class="kit-flags-row">${WORK_FLAGS.map(f => {
-                const active = Boolean(kit[f.key]);
-                return `<button type="button" class="flag-toggle-btn ${active ? 'active' : ''}" data-action="toggle-flag" data-kit-id="${escapeHtml(kit.id)}" data-flag="${f.key}" title="${f.label}">${f.short}</button>`;
-            }).join('')}</div>`;
-
-        const acquireBtn = isWishlist
-            ? `<button type="button" class="btn-xs btn-xs-accent owner-only" data-action="acquire-kit" data-kit-id="${escapeHtml(kit.id)}" title="Mark as purchased and move to Backlog">Acquire</button>`
-            : '';
-
-        const footerPriceHtml = isWishlist
-            ? `<div class="kit-price-block">
-                   <span class="kit-price">Hunting List</span>
-                   <span class="kit-store">${escapeHtml(kit.store_name || 'Target: Any Hobby Shop')}</span>
-               </div>`
-            : `<div class="kit-price-block">
-                   <span class="kit-price">${formatIDR(kit.price_idr)}</span>
-                   <span class="kit-store">${escapeHtml(kit.store_name || 'No store')} ${kit.purchase_date ? '&bull; ' + escapeHtml(kit.purchase_date) : ''}</span>
-               </div>`;
-
-        const primaryClickAction = isWishlist ? 'edit-kit' : 'inspect-kit';
-        const inspectBtn = isWishlist
-            ? ''
-            : `<button type="button" class="btn-xs btn-xs-accent" data-action="inspect-kit" data-kit-id="${escapeHtml(kit.id)}">Inspect</button>`;
-
+    grid.innerHTML = orderedKeys.map(categoryName => {
+        const groupKits = grouped.get(categoryName);
+        const countLabel = `${groupKits.length} ${groupKits.length === 1 ? 'kit' : 'kits'}`;
         return `
-            <article class="kit-card" data-kit-id="${escapeHtml(kit.id)}">
-                <div class="kit-card-media" data-action="${primaryClickAction}" data-kit-id="${escapeHtml(kit.id)}">
-                    ${mediaHtml}
-                    <div class="kit-media-badges-top">
-                        <span class="grade-badge">${escapeHtml(kit.grade)} ${escapeHtml(kit.scale)}</span>
-                        <span class="status-pill ${sClass}">${escapeHtml(kit.status)}</span>
-                    </div>
+            <section class="category-group" data-category="${escapeHtml(categoryName)}">
+                <div class="category-group-header">
+                    <h2 class="category-group-title">${escapeHtml(categoryName)}</h2>
+                    <span class="category-group-count">${countLabel}</span>
+                    <span class="category-group-line" aria-hidden="true"></span>
                 </div>
-
-                <div class="kit-card-body">
-                    <div class="kit-card-header" data-action="${primaryClickAction}" data-kit-id="${escapeHtml(kit.id)}">
-                        <h3 class="kit-card-title">${escapeHtml(kit.name)}</h3>
-                        <div class="kit-card-series">${escapeHtml(kit.series || 'Universal Century')} ${kit.product_number ? '&bull; ' + escapeHtml(kit.product_number) : ''}</div>
-                    </div>
-
-                    ${kit.notes ? `<p class="kit-notes-preview">${escapeHtml(kit.notes)}</p>` : ''}
-
-                    ${flagsHtml}
+                <div class="category-cards-grid">
+                    ${groupKits.map(renderKitCard).join('')}
                 </div>
-
-                <div class="kit-card-footer">
-                    ${footerPriceHtml}
-                    <div class="kit-card-actions">
-                        ${acquireBtn}
-                        ${inspectBtn}
-                        <button type="button" class="btn-xs owner-only" data-action="edit-kit" data-kit-id="${escapeHtml(kit.id)}">Edit</button>
-                    </div>
-                </div>
-            </article>
+            </section>
         `;
     }).join('');
+
+    updateCategorySideTab(orderedKeys.map(name => ({
+        name,
+        count: grouped.get(name).length
+    })));
+}
+
+function updateCategorySideTab(entries) {
+    const drawer = document.getElementById('category-side-drawer');
+    const list = document.getElementById('category-side-list');
+    if (!drawer || !list) return;
+
+    if (!entries.length) {
+        closeCategorySideDrawer();
+        drawer.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+    }
+
+    drawer.classList.remove('hidden');
+    list.innerHTML = entries.map(item => `
+        <button type="button" class="category-side-item" data-jump-category="${escapeHtml(item.name)}">
+            <span class="category-side-item-label">${escapeHtml(item.name)}</span>
+            <span class="category-side-item-count">${item.count}</span>
+        </button>
+    `).join('');
+}
+
+function openCategorySideDrawer() {
+    const drawer = document.getElementById('category-side-drawer');
+    const backdrop = document.getElementById('category-side-backdrop');
+    if (!drawer) return;
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-expanded', 'true');
+    if (backdrop) backdrop.classList.remove('hidden');
+}
+
+function closeCategorySideDrawer() {
+    const drawer = document.getElementById('category-side-drawer');
+    const backdrop = document.getElementById('category-side-backdrop');
+    if (!drawer) return;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-expanded', 'false');
+    if (backdrop) backdrop.classList.add('hidden');
 }
 
 // --- ANALYTICS (PLOTLY) ---
@@ -796,6 +937,7 @@ function renderInspectView() {
     document.getElementById('inspect-badges').innerHTML = `
         <span class="grade-badge">${escapeHtml(kit.grade)} ${escapeHtml(kit.scale)}</span>
         <span class="status-pill ${statusClass(kit.status)}">${escapeHtml(kit.status)}</span>
+        ${kit.category ? `<span class="category-badge">${escapeHtml(kit.category)}</span>` : ''}
     `;
 
     document.getElementById('inspect-meta').innerHTML = `
@@ -1081,6 +1223,7 @@ function openKitModal(kitId = null, forceStatus = null) {
         document.getElementById('kit-scale').value = kit.scale || '1/144';
         document.getElementById('kit-number').value = kit.product_number || '';
         document.getElementById('kit-series').value = kit.series || '';
+        document.getElementById('kit-category').value = kit.category || '';
         document.getElementById('kit-status').value = targetStatus;
         document.getElementById('kit-price').value = kit.price_idr || '';
         document.getElementById('kit-date').value = kit.purchase_date || (forceStatus === 'Backlog' ? new Date().toISOString().slice(0, 10) : '');
@@ -1165,6 +1308,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Portrait KPI Auto-Scroll (right-to-left + manual swipe)
     initKpiAutoScroll();
 
+    // Portrait Collapsible Category Side Tab
+    const catSideDrawer = document.getElementById('category-side-drawer');
+    const catSideHandle = document.getElementById('category-side-handle');
+    const catSideClose = document.getElementById('category-side-close');
+    const catSideBackdrop = document.getElementById('category-side-backdrop');
+    const catSideList = document.getElementById('category-side-list');
+    const catSideTopBtn = document.getElementById('category-side-top-btn');
+
+    if (catSideHandle && catSideDrawer) {
+        catSideHandle.addEventListener('click', () => {
+            if (catSideDrawer.classList.contains('open')) {
+                closeCategorySideDrawer();
+            } else {
+                openCategorySideDrawer();
+            }
+        });
+    }
+    if (catSideClose) catSideClose.addEventListener('click', closeCategorySideDrawer);
+    if (catSideBackdrop) catSideBackdrop.addEventListener('click', closeCategorySideDrawer);
+    if (catSideTopBtn) {
+        catSideTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            closeCategorySideDrawer();
+        });
+    }
+    if (catSideList) {
+        catSideList.addEventListener('click', e => {
+            const btn = e.target.closest('[data-jump-category]');
+            if (!btn) return;
+            const targetName = btn.dataset.jumpCategory;
+            const sections = Array.from(document.querySelectorAll('#hangar-grid .category-group'));
+            const section = sections.find(el => el.dataset.category === targetName);
+            if (section) {
+                section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            catSideList.querySelectorAll('.category-side-item').forEach(el => {
+                el.classList.toggle('active', el === btn);
+            });
+            closeCategorySideDrawer();
+        });
+    }
+
     // Mobile Header Menu Popover
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
     const mobileMenuPopover = document.getElementById('mobile-menu-popover');
@@ -1217,6 +1402,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         state.seriesFilter = e.target.value;
         renderHangarGrid();
     });
+    document.getElementById('filter-category').addEventListener('change', e => {
+        state.categoryFilter = e.target.value;
+        renderHangarGrid();
+    });
     document.getElementById('filter-status').addEventListener('change', e => {
         state.statusFilter = e.target.value;
         renderHangarGrid();
@@ -1234,10 +1423,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         state.searchQuery = '';
         state.gradeFilter = 'ALL';
         state.seriesFilter = 'ALL';
+        state.categoryFilter = 'ALL';
         state.statusFilter = 'ALL';
         document.getElementById('kit-search').value = '';
         document.getElementById('filter-grade').value = 'ALL';
         document.getElementById('filter-series').value = 'ALL';
+        document.getElementById('filter-category').value = 'ALL';
         document.getElementById('filter-status').value = 'ALL';
         renderHangarGrid();
     });
@@ -1283,6 +1474,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             scale: document.getElementById('kit-scale').value,
             product_number: document.getElementById('kit-number').value.trim(),
             series: document.getElementById('kit-series').value.trim() || 'Universal Century',
+            category: document.getElementById('kit-category').value.trim(),
             status: status,
             priority: 'Medium',
             price_idr: isWishlist ? 0 : (Number(document.getElementById('kit-price').value) || 0),
